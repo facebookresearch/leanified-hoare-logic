@@ -1,0 +1,776 @@
+{
+ "libs": {
+  "Heatshrink": {
+   "param": null,
+   "procs": [
+    {
+     "proc": "arena_alloc",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.ArenaAlloc.contract",
+     "callees": []
+    },
+    {
+     "proc": "arena_reset",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.ArenaReset.contract",
+     "callees": []
+    },
+    {
+     "proc": "heatshrink_decoder_finish",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderFinish.contract",
+     "callees": []
+    },
+    {
+     "proc": "decoder_get_bits",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderGetBits.contract",
+     "callees": []
+    },
+    {
+     "proc": "heatshrink_decoder_poll",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderPoll.contract",
+     "callees": [
+      "decoder_st_tag_bit",
+      "decoder_st_yield_literal",
+      "decoder_st_backref_index_msb",
+      "decoder_st_backref_index_lsb",
+      "decoder_st_backref_count_msb",
+      "decoder_st_backref_count_lsb",
+      "decoder_st_yield_backref"
+     ]
+    },
+    {
+     "proc": "decoder_push_byte",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderPushByte.contract",
+     "callees": []
+    },
+    {
+     "proc": "heatshrink_decoder_reset",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderReset.contract",
+     "callees": [
+      "memset"
+     ]
+    },
+    {
+     "proc": "heatshrink_decoder_sink",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderSink.contract",
+     "callees": [
+      "memcpy"
+     ]
+    },
+    {
+     "proc": "decoder_st_backref_count_lsb",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderStBackrefCountLsb.contract",
+     "callees": [
+      "decoder_get_bits"
+     ]
+    },
+    {
+     "proc": "decoder_st_backref_index_lsb",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderStBackrefIndexLsb.contract",
+     "callees": [
+      "decoder_get_bits"
+     ]
+    },
+    {
+     "proc": "decoder_st_tag_bit",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderStTagBit.contract",
+     "callees": [
+      "decoder_get_bits"
+     ]
+    },
+    {
+     "proc": "decoder_st_yield_backref",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderStYieldBackref.contract",
+     "callees": [
+      "decoder_push_byte"
+     ]
+    },
+    {
+     "proc": "decoder_st_yield_literal",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.DecoderStYieldLiteral.contract",
+     "callees": [
+      "decoder_get_bits",
+      "decoder_push_byte"
+     ]
+    },
+    {
+     "proc": "encoder_add_tag_bit",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderAddTagBit.contract",
+     "callees": [
+      "encoder_push_bits"
+     ]
+    },
+    {
+     "proc": "encoder_can_take_byte",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderCanTakeByte.contract",
+     "callees": []
+    },
+    {
+     "proc": "encoder_do_indexing",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderDoIndexing.contract",
+     "callees": [
+      "arena_alloc",
+      "encoder_get_input_offset"
+     ]
+    },
+    {
+     "proc": "encoder_find_longest_match",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderFindLongestMatch.contract",
+     "callees": []
+    },
+    {
+     "proc": "heatshrink_encoder_finish",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderFinish.contract",
+     "callees": []
+    },
+    {
+     "proc": "encoder_get_input_buffer_size",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderGetInputBufferSize.contract",
+     "callees": []
+    },
+    {
+     "proc": "encoder_get_input_offset",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderGetInputOffset.contract",
+     "callees": [
+      "encoder_get_input_buffer_size"
+     ]
+    },
+    {
+     "proc": "encoder_get_lookahead_size",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderGetLookaheadSize.contract",
+     "callees": []
+    },
+    {
+     "proc": "encoder_is_finishing",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderIsFinishing.contract",
+     "callees": []
+    },
+    {
+     "proc": "heatshrink_encoder_poll",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderPoll.contract",
+     "callees": [
+      "encoder_do_indexing",
+      "encoder_st_step_search",
+      "encoder_st_yield_tag_bit",
+      "encoder_st_yield_literal",
+      "encoder_st_yield_br_index",
+      "encoder_st_yield_br_length",
+      "encoder_st_save_backlog",
+      "encoder_st_flush_bit_buffer"
+     ]
+    },
+    {
+     "proc": "encoder_push_bits",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderPushBits.contract",
+     "callees": []
+    },
+    {
+     "proc": "encoder_push_literal_byte",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderPushLiteralByte.contract",
+     "callees": [
+      "encoder_get_input_offset",
+      "encoder_push_bits"
+     ]
+    },
+    {
+     "proc": "encoder_push_outgoing_bits",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderPushOutgoingBits.contract",
+     "callees": [
+      "encoder_push_bits"
+     ]
+    },
+    {
+     "proc": "heatshrink_encoder_reset",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderReset.contract",
+     "callees": [
+      "memset"
+     ]
+    },
+    {
+     "proc": "encoder_save_backlog",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderSaveBacklog.contract",
+     "callees": [
+      "encoder_get_input_buffer_size",
+      "memmove"
+     ]
+    },
+    {
+     "proc": "heatshrink_encoder_sink",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderSink.contract",
+     "callees": [
+      "encoder_is_finishing",
+      "encoder_get_input_offset",
+      "encoder_get_input_buffer_size",
+      "memcpy"
+     ]
+    },
+    {
+     "proc": "encoder_st_flush_bit_buffer",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStFlushBitBuffer.contract",
+     "callees": [
+      "encoder_can_take_byte"
+     ]
+    },
+    {
+     "proc": "encoder_st_save_backlog",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStSaveBacklog.contract",
+     "callees": [
+      "encoder_save_backlog"
+     ]
+    },
+    {
+     "proc": "encoder_st_step_search",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStStepSearch.contract",
+     "callees": [
+      "encoder_get_input_buffer_size",
+      "encoder_get_lookahead_size",
+      "encoder_is_finishing",
+      "encoder_get_input_offset",
+      "arena_alloc",
+      "encoder_find_longest_match"
+     ]
+    },
+    {
+     "proc": "encoder_st_yield_br_index",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStYieldBrIndex.contract",
+     "callees": [
+      "encoder_can_take_byte",
+      "encoder_push_outgoing_bits"
+     ]
+    },
+    {
+     "proc": "encoder_st_yield_br_length",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStYieldBrLength.contract",
+     "callees": [
+      "encoder_can_take_byte",
+      "encoder_push_outgoing_bits"
+     ]
+    },
+    {
+     "proc": "encoder_st_yield_literal",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStYieldLiteral.contract",
+     "callees": [
+      "encoder_can_take_byte",
+      "encoder_push_literal_byte"
+     ]
+    },
+    {
+     "proc": "encoder_st_yield_tag_bit",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.EncoderStYieldTagBit.contract",
+     "callees": [
+      "encoder_can_take_byte",
+      "encoder_add_tag_bit"
+     ]
+    },
+    {
+     "proc": "memcpy",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.Memcpy.contract",
+     "callees": []
+    },
+    {
+     "proc": "memmove",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.Memmove.contract",
+     "callees": []
+    },
+    {
+     "proc": "memset",
+     "contract": "LHL.Bench.Clib.Heatshrink.IntermediateSpecs.Memset.contract",
+     "callees": []
+    }
+   ]
+  },
+  "Lmdb": {
+   "param": 16,
+   "procs": [
+    {
+     "proc": "arena_alloc",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.ArenaAlloc.contract",
+     "callees": []
+    },
+    {
+     "proc": "arena_reset",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.ArenaReset.contract",
+     "callees": []
+    },
+    {
+     "proc": "cellcpy",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Cellcpy.contract",
+     "callees": []
+    },
+    {
+     "proc": "free",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Free.contract",
+     "callees": []
+    },
+    {
+     "proc": "malloc",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Malloc.contract",
+     "callees": [
+      "arena_alloc"
+     ]
+    },
+    {
+     "proc": "mdb_mid2l_append",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Mid2lAppend.contract 16",
+     "callees": []
+    },
+    {
+     "proc": "mdb_mid2l_insert",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Mid2lInsert.contract 16",
+     "callees": [
+      "mdb_mid2l_search"
+     ]
+    },
+    {
+     "proc": "mdb_mid2l_search",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.Mid2lSearch.contract",
+     "callees": []
+    },
+    {
+     "proc": "mdb_midl_alloc",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlAlloc.contract",
+     "callees": [
+      "malloc"
+     ]
+    },
+    {
+     "proc": "mdb_midl_append",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlAppend.contract 16",
+     "callees": [
+      "mdb_midl_grow"
+     ]
+    },
+    {
+     "proc": "mdb_midl_append_list",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlAppendList.contract",
+     "callees": [
+      "mdb_midl_grow",
+      "cellcpy"
+     ]
+    },
+    {
+     "proc": "mdb_midl_append_range",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlAppendRange.contract 16",
+     "callees": [
+      "mdb_midl_grow"
+     ]
+    },
+    {
+     "proc": "mdb_midl_free",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlFree.contract",
+     "callees": [
+      "free"
+     ]
+    },
+    {
+     "proc": "mdb_midl_grow",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlGrow.contract",
+     "callees": [
+      "realloc_sized"
+     ]
+    },
+    {
+     "proc": "mdb_midl_need",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlNeed.contract",
+     "callees": [
+      "realloc_sized"
+     ]
+    },
+    {
+     "proc": "mdb_midl_search",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlSearch.contract",
+     "callees": []
+    },
+    {
+     "proc": "mdb_midl_shrink",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlShrink.contract 16",
+     "callees": [
+      "realloc_sized"
+     ]
+    },
+    {
+     "proc": "mdb_midl_sort",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlSort.contract",
+     "callees": [
+      "arena_alloc"
+     ]
+    },
+    {
+     "proc": "mdb_midl_xmerge",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.MidlXmerge.contract",
+     "callees": []
+    },
+    {
+     "proc": "realloc_sized",
+     "contract": "LHL.Bench.Clib.Lmdb.IntermediateSpecs.ReallocSized.contract",
+     "callees": [
+      "malloc",
+      "cellcpy"
+     ]
+    }
+   ]
+  },
+  "Lwip": {
+   "param": null,
+   "procs": [
+    {
+     "proc": "arena_alloc",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.ArenaAlloc.contract",
+     "callees": []
+    },
+    {
+     "proc": "arena_reset",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.ArenaReset.contract",
+     "callees": []
+    },
+    {
+     "proc": "lwip_htonl",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Htonl.contract",
+     "callees": []
+    },
+    {
+     "proc": "ip4addr_aton",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Ip4Aton.contract",
+     "callees": [
+      "arena_alloc",
+      "lwip_htonl"
+     ]
+    },
+    {
+     "proc": "ip4addr_ntoa_r",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Ip4Ntoa.contract",
+     "callees": [
+      "arena_alloc"
+     ]
+    },
+    {
+     "proc": "ip6addr_aton",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Ip6Aton.contract",
+     "callees": [
+      "arena_alloc",
+      "ip4addr_aton",
+      "lwip_htonl"
+     ]
+    },
+    {
+     "proc": "ip6addr_ntoa_r",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Ip6Ntoa.contract",
+     "callees": [
+      "arena_alloc",
+      "memcpy",
+      "ip4addr_ntoa_r",
+      "lwip_htonl"
+     ]
+    },
+    {
+     "proc": "memcpy",
+     "contract": "LHL.Bench.Clib.Lwip.IntermediateSpecs.Memcpy.contract",
+     "callees": []
+    }
+   ]
+  },
+  "Sodium": {
+   "param": null,
+   "procs": [
+    {
+     "proc": "arena_alloc",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.ArenaAlloc.contract",
+     "callees": []
+    },
+    {
+     "proc": "arena_reset",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.ArenaReset.contract",
+     "callees": []
+    },
+    {
+     "proc": "sodium_base642bin",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.Base642bin.contract",
+     "callees": [
+      "arena_alloc",
+      "sodium_base64_check_variant",
+      "b64_urlsafe_char_to_byte",
+      "b64_char_to_byte",
+      "strchr",
+      "_sodium_base642bin_skip_padding"
+     ]
+    },
+    {
+     "proc": "sodium_bin2base64",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.Bin2base64.contract",
+     "callees": [
+      "sodium_base64_check_variant",
+      "b64_byte_to_urlsafe_char",
+      "b64_byte_to_char"
+     ]
+    },
+    {
+     "proc": "sodium_bin2hex",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.Bin2hex.contract",
+     "callees": []
+    },
+    {
+     "proc": "b64_byte_to_char",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.ByteToChar.contract",
+     "callees": []
+    },
+    {
+     "proc": "b64_byte_to_urlsafe_char",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.ByteToUrlsafeChar.contract",
+     "callees": []
+    },
+    {
+     "proc": "b64_char_to_byte",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.CharToByte.contract",
+     "callees": []
+    },
+    {
+     "proc": "sodium_base64_check_variant",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.CheckVariant.contract",
+     "callees": []
+    },
+    {
+     "proc": "sodium_base64_encoded_len",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.EncodedLen.contract",
+     "callees": [
+      "sodium_base64_check_variant"
+     ]
+    },
+    {
+     "proc": "sodium_hex2bin",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.Hex2bin.contract",
+     "callees": [
+      "strchr"
+     ]
+    },
+    {
+     "proc": "_sodium_base642bin_skip_padding",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.SkipPadding.contract",
+     "callees": [
+      "strchr"
+     ]
+    },
+    {
+     "proc": "strlen",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.Strlen.contract",
+     "callees": []
+    },
+    {
+     "proc": "b64_urlsafe_char_to_byte",
+     "contract": "LHL.Bench.Clib.Sodium.IntermediateSpecs.UrlsafeCharToByte.contract",
+     "callees": []
+    }
+   ]
+  },
+  "Tinf": {
+   "param": null,
+   "procs": [
+    {
+     "proc": "arena_alloc",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.ArenaAlloc.contract",
+     "callees": []
+    },
+    {
+     "proc": "arena_reset",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.ArenaReset.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_build_fixed_trees",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.BuildFixedTrees.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_build_tree",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.BuildTree.contract",
+     "callees": [
+      "arena_alloc"
+     ]
+    },
+    {
+     "proc": "tinf_decode_symbol",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.DecodeSymbol.contract",
+     "callees": [
+      "tinf_getbits"
+     ]
+    },
+    {
+     "proc": "tinf_decode_trees",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.DecodeTrees.contract",
+     "callees": [
+      "arena_alloc",
+      "tinf_getbits_base",
+      "tinf_getbits",
+      "tinf_build_tree",
+      "tinf_decode_symbol"
+     ]
+    },
+    {
+     "proc": "tinf_getbits",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.Getbits.contract",
+     "callees": [
+      "tinf_refill",
+      "tinf_getbits_no_refill"
+     ]
+    },
+    {
+     "proc": "tinf_getbits_base",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.GetbitsBase.contract",
+     "callees": [
+      "tinf_getbits"
+     ]
+    },
+    {
+     "proc": "tinf_getbits_no_refill",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.GetbitsNoRefill.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_inflate_block_data",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.InflateBlockData.contract",
+     "callees": [
+      "tinf_decode_symbol",
+      "tinf_getbits_base"
+     ]
+    },
+    {
+     "proc": "tinf_inflate_dynamic_block",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.InflateDynamicBlock.contract",
+     "callees": [
+      "tinf_decode_trees",
+      "tinf_inflate_block_data"
+     ]
+    },
+    {
+     "proc": "tinf_inflate_fixed_block",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.InflateFixedBlock.contract",
+     "callees": [
+      "tinf_build_fixed_trees",
+      "tinf_inflate_block_data"
+     ]
+    },
+    {
+     "proc": "tinf_inflate_uncompressed_block",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.InflateUncompressedBlock.contract",
+     "callees": [
+      "read_le16"
+     ]
+    },
+    {
+     "proc": "read_be32",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.ReadBe32.contract",
+     "callees": []
+    },
+    {
+     "proc": "read_le16",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.ReadLe16.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_refill",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.Refill.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_adler32",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.TinfAdler32.contract",
+     "callees": []
+    },
+    {
+     "proc": "tinf_uncompress",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.Uncompress.contract",
+     "callees": [
+      "arena_alloc",
+      "tinf_getbits",
+      "tinf_inflate_uncompressed_block",
+      "tinf_inflate_fixed_block",
+      "tinf_inflate_dynamic_block"
+     ]
+    },
+    {
+     "proc": "tinf_zlib_uncompress",
+     "contract": "LHL.Bench.Clib.Tinf.IntermediateSpecs.ZlibUncompress.contract",
+     "callees": [
+      "read_be32",
+      "tinf_uncompress",
+      "tinf_adler32"
+     ]
+    }
+   ]
+  }
+ },
+ "mains": [
+  {
+   "bench": "heatshrinkMain",
+   "lib": "Heatshrink",
+   "callees": [
+    "arena_reset",
+    "heatshrink_encoder_reset",
+    "heatshrink_encoder_sink",
+    "heatshrink_encoder_finish",
+    "heatshrink_encoder_poll",
+    "heatshrink_decoder_reset",
+    "heatshrink_decoder_sink",
+    "heatshrink_decoder_poll",
+    "heatshrink_decoder_finish"
+   ]
+  },
+  {
+   "bench": "lmdbMain",
+   "lib": "Lmdb",
+   "callees": [
+    "arena_reset",
+    "mdb_midl_alloc",
+    "mdb_midl_append",
+    "mdb_midl_sort",
+    "mdb_midl_search",
+    "mdb_midl_append_list",
+    "mdb_midl_append_range",
+    "mdb_midl_need",
+    "mdb_midl_xmerge",
+    "mdb_midl_shrink",
+    "mdb_midl_free",
+    "malloc",
+    "mdb_mid2l_insert",
+    "mdb_mid2l_search",
+    "mdb_mid2l_append"
+   ]
+  },
+  {
+   "bench": "lwipMain4",
+   "lib": "Lwip",
+   "callees": [
+    "arena_reset",
+    "ip4addr_ntoa_r",
+    "ip4addr_aton"
+   ]
+  },
+  {
+   "bench": "lwipMain6",
+   "lib": "Lwip",
+   "callees": [
+    "arena_reset",
+    "ip6addr_ntoa_r",
+    "ip6addr_aton"
+   ]
+  },
+  {
+   "bench": "sodiumMain",
+   "lib": "Sodium",
+   "callees": [
+    "arena_reset",
+    "sodium_base64_encoded_len",
+    "sodium_bin2base64",
+    "strlen",
+    "sodium_base642bin",
+    "sodium_bin2hex",
+    "sodium_hex2bin"
+   ]
+  },
+  {
+   "bench": "tinfMain",
+   "lib": "Tinf",
+   "callees": [
+    "arena_reset",
+    "tinf_zlib_uncompress"
+   ]
+  }
+ ]
+}

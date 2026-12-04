@@ -1,0 +1,11 @@
+/- Well-formedness of the memsafe program `memsafe_3741` (generated; do not edit). -/
+import LHL.Bench.Memsafe.T3741
+import LHL.WfCheck
+
+namespace LHL.Bench.Memsafe.T3741
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem program_wf : WfProgram program := by decide
+
+end LHL.Bench.Memsafe.T3741

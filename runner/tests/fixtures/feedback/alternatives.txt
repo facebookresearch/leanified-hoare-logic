@@ -1,0 +1,44 @@
+52:13: error: Type mismatch
+  σ
+has type
+  State
+but is expected to have type
+  Prop
+42:2: error: Alternative `skip` has not been provided
+42:2: error: Alternative `lassign_ok` has not been provided
+42:2: error: Alternative `lassign_err` has not been provided
+42:2: error: Alternative `gassign_ok` has not been provided
+42:2: error: Alternative `gassign_err` has not been provided
+42:2: error: Alternative `store_ok` has not been provided
+42:2: error: Alternative `store_oob` has not been provided
+42:2: error: Alternative `store_err_idx` has not been provided
+42:2: error: Alternative `store_err_val` has not been provided
+42:2: error: Alternative `havocL` has not been provided
+42:2: error: Alternative `havocG` has not been provided
+42:2: error: Alternative `assert_ok` has not been provided
+42:2: error: Alternative `assert_false` has not been provided
+42:2: error: Alternative `assert_err` has not been provided
+42:2: error: Alternative `assume_ok` has not been provided
+42:2: error: Alternative `assume_err` has not been provided
+42:2: error: Alternative `ret` has not been provided
+42:2: error: Alternative `retv_ok` has not been provided
+42:2: error: Alternative `retv_err` has not been provided
+42:2: error: Alternative `call_err_args` has not been provided
+42:2: error: Alternative `call_undef` has not been provided
+42:2: error: Alternative `call_err_body` has not been provided
+42:2: error: Alternative `call_ok` has not been provided
+42:2: error: Alternative `lcall_err_args` has not been provided
+42:2: error: Alternative `lcall_undef` has not been provided
+42:2: error: Alternative `lcall_err_body` has not been provided
+42:2: error: Alternative `lcall_ok` has not been provided
+42:2: error: Alternative `lcall_noval` has not been provided
+42:2: error: Alternative `seq_err` has not been provided
+42:2: error: Alternative `seq_ret` has not been provided
+42:2: error: Alternative `seq_ok` has not been provided
+42:2: error: Alternative `ite_err` has not been provided
+42:2: error: Alternative `ite_true` has not been provided
+42:2: error: Alternative `ite_false` has not been provided
+42:2: error: Alternative `while_true_ok` has not been provided
+42:2: error: Alternative `while_true_ret` has not been provided
+42:2: error: Alternative `while_true_err` has not been provided
+52:14: error: expected token

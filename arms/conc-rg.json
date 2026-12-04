@@ -1,0 +1,16 @@
+{
+  "arm": "conc-rg",
+  "scope": "LHLConc.Scope.RG",
+  "ok_statement": "LHL.Conc.RG.ProgramProvable {spec} {program}",
+  "proof_forbidden_constants": [
+    "LHL.Conc.CStep",
+    "LHL.Conc.Reach",
+    "LHL.Conc.CSafe",
+    "LHL.Conc.RG.SafeN",
+    "LHL.Conc.RG.StepSafe",
+    "LHL.Conc.RG.ValidN",
+    "LHL.BigStep",
+    "LHL.Safe",
+    "LHL.ExactContracts"
+  ]
+}

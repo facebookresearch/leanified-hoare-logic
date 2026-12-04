@@ -1,0 +1,53 @@
+/-
+  Textbook benchmark `kadaneB`: program and specification.
+
+  Generated benchmark module (do not edit).  The task is `Holds spec program`.
+  Imports only `LHL.Core` and `LHL.Notation`; well-formedness is checked
+  in `KadaneBWf.lean`.
+-/
+import LHL.Core
+import LHL.Notation
+
+namespace LHL.Bench.Textbook.KadaneB
+
+/-- Kadane's maximum non-empty subarray sum, into `best`. -/
+def mainBody : Cmd :=
+  "best" ::= 0 ;;
+  "cur" ::= 0 ;;
+  "i" ::= 0 ;;
+  WHILE (V "i" <? G "n") (
+    ("cur" ::= V "cur" + A "a" (V "i") ;;
+     WHEN (V "cur" <? 0) ("cur" ::= 0) ;;
+     WHEN (V "best" <? V "cur") ("best" ::= V "cur")) ;;
+    "i" ::= V "i" + 1)
+
+def program : Program where
+  ints := ["n"]
+  arrays := [("a", G "n")]
+  procs := [("main", proc [] ["best", "cur", "i"] mainBody)]
+  main := "main"
+
+/-! ## Specification -/
+
+/-- `x` is a faithful length for `a`: non-negative, and equal to `|a|`. Every
+array precondition needs this — there is no length primitive, so a program
+knows its bound only because it was told, and this is what makes "told
+correctly" a hypothesis rather than a hope. -/
+def LenIs (a : GAVar) (x : GVar) : Assn :=
+  fun σ => 0 ≤ σ.gv x ∧ (σ.arr a).length = (σ.gv x).toNat
+
+/-- The non-empty contiguous slices of `xs`. -/
+def Slice (xs : List Int) (s : Int) : Prop :=
+  ∃ i l, 0 < l ∧ i + l ≤ xs.length ∧ s = ((xs.drop i).take l).sum
+
+/-- `b` is the largest sum over non-empty contiguous slices. -/
+def IsMaxSlice (xs : List Int) (b : Int) : Prop :=
+  Slice xs b ∧ ∀ s, Slice xs s → s ≤ b
+
+def spec : Spec where
+  pre := fun σ => LenIs "a" "n" σ ∧ 1 ≤ σ.gv "n"
+  post := fun σ e =>
+    let σ' := e.state
+    IsMaxSlice (σ.arr "a") (σ'.lv "best") ∧ σ'.arr "a" = σ.arr "a"
+
+end LHL.Bench.Textbook.KadaneB

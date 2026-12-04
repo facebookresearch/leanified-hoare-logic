@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Generated clib benchmark specification module (do not edit).
+import LHL.Bench.Clib.Common
+import LHL.Bench.Clib.Zlib.Code
+import LHL.Bench.Clib.Zlib.Format
+import LHL.Bench.Clib.Zlib.TCB
+
+/-!
+# `bi_reverse`: definitions
+
+The definitions filed under `BiReverse` that the contracts mention: its own
+contract, and those of later functions that reuse them. `Contracts/BiReverse.lean`
+states the contract itself.
+-/
+
+open LHL.Bench.Clib.Zlib.TCB
+section
+namespace LHL.Bench.Clib.Zlib.IntermediateSpecs.BiReverse
+open LHL LHL.Bench.Clib
+def u32Lshr (left right : Int) : Int := BV.binaryTotal 32 .lshr left right
+
+def u32Shl (left right : Int) : Int := BV.binaryTotal 32 .shl left right
+
+def u32And (left right : Int) : Int := BV.binaryTotal 32 .and left right
+
+def u32Or (left right : Int) : Int := BV.binaryTotal 32 .or left right
+
+def loop : Nat → Int → Int → Int
+  | 0, _, result => result
+  | remaining + 1, code, result =>
+      loop remaining (u32Lshr code 1)
+        (u32Shl (u32Or result (u32And code 1)) 1)
+
+def value (code length : Int) : Int :=
+  u32Lshr (loop (BV.norm 32 length).toNat (BV.norm 32 code) 0) 1
+end LHL.Bench.Clib.Zlib.IntermediateSpecs.BiReverse
+end

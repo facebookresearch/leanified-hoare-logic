@@ -1,0 +1,546 @@
+/-
+  memsafe benchmark `memsafe_177`: program and specification.
+
+  Generated benchmark module (do not edit).  A C library
+  function and its test harness, translated with a bounds assertion before
+  every memory access; the property is memory safety: no run faults from
+  an entry state the precondition admits.  The task is `Holds spec program`
+  or its negation.  Imports only `LHL.Core` and `LHL.Notation`;
+  well-formedness is checked in `T177Wf.lean`.
+
+  SPDX-License-Identifier: Apache-2.0 AND MIT
+  (this repository's licence and that of the translated C library; its
+  notice is in `NOTICE`, its origin in `docs/PROVENANCE.md`)
+-/
+import LHL.Core
+import LHL.Notation
+
+namespace LHL.Bench.Memsafe.T177
+
+-- Long command sequences (table initialisations) nest deeply, and the
+-- largest programs exceed the default elaboration budget.
+set_option maxRecDepth 100000
+set_option maxHeartbeats 0
+
+def mallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_malloc" ::= G "heap_top" ;;
+    G "ret_malloc$b" ::= G "heap_top" ;;
+    G "ret_malloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    G "ret_malloc" ::= 0 ;;
+    G "ret_malloc$b" ::= 0 ;;
+    G "ret_malloc$e" ::= 0)
+
+def allocaBody : Cmd :=
+  IF (G "stk_top" + V "sz" <=? G "mem_cap" + G "stk_cap") (
+    G "ret_alloca" ::= G "stk_top" ;;
+    G "ret_alloca$b" ::= G "stk_top" ;;
+    G "ret_alloca$e" ::= G "stk_top" + V "sz" ;;
+    G "stk_top" ::= (G "stk_top" + V "sz" + 16) / 16 * 16) (
+    STOP)
+
+def gallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_galloc" ::= G "heap_top" ;;
+    G "ret_galloc$b" ::= G "heap_top" ;;
+    G "ret_galloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    STOP) ;;
+  "i" ::= 0 ;;
+  WHILE (V "i" <? V "sz") (
+    "mem"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "mbase"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "mend"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "i" ::= V "i" + 1)
+
+def callocBody : Cmd :=
+  IF (V "n" * V "m" <? 18446744073709551616) (
+    "sz" ::= V "n" * V "m" ;;
+    IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+      G "ret_calloc" ::= G "heap_top" ;;
+      G "ret_calloc$b" ::= G "heap_top" ;;
+      G "ret_calloc$e" ::= G "heap_top" + V "sz" ;;
+      G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+      G "ret_calloc" ::= 0 ;;
+      G "ret_calloc$b" ::= 0 ;;
+      G "ret_calloc$e" ::= 0) ;;
+    WHEN (G "ret_calloc" !=? 0) (
+      "i" ::= 0 ;;
+      WHILE (V "i" <? V "sz") (
+        "mem"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "mbase"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "mend"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "i" ::= V "i" + 1))) (
+    G "ret_calloc" ::= 0 ;;
+    G "ret_calloc$b" ::= 0 ;;
+    G "ret_calloc$e" ::= 0)
+
+def freeBody : Cmd :=
+  SKIP
+
+def reallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_realloc" ::= G "heap_top" ;;
+    G "ret_realloc$b" ::= G "heap_top" ;;
+    G "ret_realloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    G "ret_realloc" ::= 0 ;;
+    G "ret_realloc$b" ::= 0 ;;
+    G "ret_realloc$e" ::= 0) ;;
+  WHEN (G "ret_realloc" !=? 0 &&? V "p" !=? 0) (
+    "k" ::= V "p$e" - V "p" ;;
+    WHEN (V "sz" <? V "k") ("k" ::= V "sz") ;;
+    "i" ::= 0 ;;
+    WHILE (V "i" <? V "k") (
+      ("mem"⟦G "ret_realloc" + V "i"⟧ ::= A "mem" (V "p" + V "i") ;;
+       "mbase"⟦G "ret_realloc" + V "i"⟧ ::= A "mbase" (V "p" + V "i") ;;
+       "mend"⟦G "ret_realloc" + V "i"⟧ ::= A "mend" (V "p" + V "i")) ;;
+      "i" ::= V "i" + 1))
+
+def memcpyBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  ASSERT (V "s$b" <=? V "s" + 0 &&? V "s" + 0 + V "n" <=? V "s$e") ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? V "n") (
+     ("mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+      "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+      "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i")) ;;
+     "i" ::= V "i" + 1)) ;;
+  G "ret_memcpy" ::= V "d" + 0 ;;
+  G "ret_memcpy$b" ::= V "d$b" ;;
+  G "ret_memcpy$e" ::= V "d$e"
+
+def memmoveBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  ASSERT (V "s$b" <=? V "s" + 0 &&? V "s" + 0 + V "n" <=? V "s$e") ;;
+  IF (V "d" <=? V "s") (
+    "i" ::= 0 ;;
+    WHILE (V "i" <? V "n") (
+      ("mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+       "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+       "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i")) ;;
+      "i" ::= V "i" + 1)) (
+    "i" ::= V "n" ;;
+    WHILE (V "i" >? 0) (
+      "i" ::= V "i" - 1 ;;
+      "mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+      "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+      "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i"))) ;;
+  G "ret_memmove" ::= V "d" + 0 ;;
+  G "ret_memmove$b" ::= V "d$b" ;;
+  G "ret_memmove$e" ::= V "d$e"
+
+def memsetBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  "i" ::= 0 ;;
+  WHILE (V "i" <? V "n") (
+    "mem"⟦V "d" + V "i"⟧ ::= BV.cast 8 (V "c") ;;
+    "mbase"⟦V "d" + V "i"⟧ ::= 0 ;;
+    "mend"⟦V "d" + V "i"⟧ ::= 0 ;;
+    "i" ::= V "i" + 1) ;;
+  G "ret_memset" ::= V "d" + 0 ;;
+  G "ret_memset$b" ::= V "d$b" ;;
+  G "ret_memset$e" ::= V "d$e"
+
+def memcmpBody : Cmd :=
+  ASSERT (V "a$b" <=? V "a" + 0 &&? V "a" + 0 + V "n" <=? V "a$e") ;;
+  ASSERT (V "b$b" <=? V "b" + 0 &&? V "b" + 0 + V "n" <=? V "b$e") ;;
+  "i" ::= 0 ;;
+  "r" ::= 0 ;;
+  WHILE (V "r" ==? 0 &&? V "i" <? V "n") (
+    "r" ::= A "mem" (V "a" + V "i") - A "mem" (V "b" + V "i") ;;
+    "i" ::= V "i" + 1) ;;
+  G "ret_memcmp" ::= V "r"
+
+def strlenBody : Cmd :=
+  "i" ::= 0 ;;
+  ("$a" ::= V "s" + V "i" ;;
+   ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+   "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+  WHILE (V "c" !=? 0) (
+    "i" ::= V "i" + 1 ;;
+    "$a" ::= V "s" + V "i" ;;
+    ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+    "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+  G "ret_strlen" ::= V "i"
+
+def memchrBody : Cmd :=
+  "i" ::= 0 ;;
+  "go" ::= 1 ;;
+  (G "ret_memchr" ::= 0 ;;
+   G "ret_memchr$b" ::= 0 ;;
+   G "ret_memchr$e" ::= 0) ;;
+  WHILE (V "go" ==? 1 &&? V "i" <? V "n") (
+    ("$a" ::= V "s" + V "i" ;;
+     ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+     "x" ::= A "mem" (V "$a") + 256 * 0) ;;
+    IF (V "x" ==? BV.cast 8 (V "c")) (
+      (G "ret_memchr" ::= V "s" + V "i" ;;
+       G "ret_memchr$b" ::= V "s$b" ;;
+       G "ret_memchr$e" ::= V "s$e") ;;
+      "go" ::= 0) (
+      "i" ::= V "i" + 1))
+
+def mainBody : Cmd :=
+  (G "$in" ::= 1 ;;
+   G "$in$b" ::= 1 ;;
+   G "$in$e" ::= 1 + G "$n" ;;
+   G "heap_top" ::= (1 + G "$n" + 16) / 16 * 16 ;;
+   G "stk_top" ::= G "mem_cap") ;;
+  CALL "malloc" [16] ;;
+  (G "h_cx" ::= G "ret_malloc" + 0 ;;
+   G "h_cx$b" ::= G "ret_malloc$b" ;;
+   G "h_cx$e" ::= G "ret_malloc$e") ;;
+  CALL "malloc" [24] ;;
+  (G "h_c" ::= G "ret_malloc" + 0 ;;
+   G "h_c$b" ::= G "ret_malloc$b" ;;
+   G "h_c$e" ::= G "ret_malloc$e") ;;
+  CALL "open_reader" [G "$in" + 0, G "$in$b", G "$in$e", G "$n", 0, G "h_cx" + 0, G "h_cx$b", G "h_cx$e", G "h_c" + 0, G "h_c$b", G "h_c$e"] ;;
+  G "h_err" ::= G "ret_open_reader"
+
+def room_forBody : Cmd :=
+  ("$a" ::= V "c" + 0 ;;
+   ASSERT (V "c$b" <=? V "c" + 0 &&? V "c" + 0 + 8 <=? V "c$e") ;;
+   "cx" ::= A "mem" (V "$a") ;;
+   "cx$b" ::= A "mbase" (V "$a") ;;
+   "cx$e" ::= A "mend" (V "$a")) ;;
+  ("$a" ::= V "cx" + 0 ;;
+   ASSERT (V "cx$b" <=? V "cx" + 0 &&? V "cx" + 0 + 8 <=? V "cx$e") ;;
+   "e" ::= A "mem" (V "$a") ;;
+   "e$b" ::= A "mbase" (V "$a") ;;
+   "e$e" ::= A "mend" (V "$a")) ;;
+  ("$a" ::= V "c" + 8 ;;
+   ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+   "p" ::= A "mem" (V "$a") ;;
+   "p$b" ::= A "mbase" (V "$a") ;;
+   "p$e" ::= A "mend" (V "$a")) ;;
+  IF (BV.ule 64 (V "k") (BV.cast 64 (V "e" - V "p"))) (
+    G "ret_room_for" ::= 1 ;;
+    RET) (
+    G "ret_room_for" ::= 0 ;;
+    RET)
+
+def is_scalar_kindBody : Cmd :=
+  IF (V "t" !=? 96 &&? V "t" !=? 64 &&? V "t" !=? 128 &&? V "t" !=? 160) (
+    G "ret_is_scalar_kind" ::= 1 ;;
+    RET) (
+    G "ret_is_scalar_kind" ::= 0 ;;
+    RET)
+
+def load_headBody : Cmd :=
+  ("$v" ::= 255 ;;
+   "$a" ::= V "c" + 22 ;;
+   ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   SKIP) ;;
+  (("$a" ::= V "c" + 23 ;;
+    ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+    "f" ::= A "mem" (V "$a") + 256 * 0) ;;
+   "$v" ::= BV.band 8 (V "f") (BV.bor 8 32 64) ;;
+   "$a" ::= V "c" + 23 ;;
+   ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   SKIP) ;;
+  CALL "room_for" [V "c" + 0, V "c$b", V "c$e", 1] ;;
+  WHEN (G "ret_room_for" ==? 0) (
+    G "ret_load_head" ::= 257 ;;
+    RET) ;;
+  (("$a" ::= V "c" + 8 ;;
+    ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+    "sp" ::= A "mem" (V "$a") ;;
+    "sp$b" ::= A "mbase" (V "$a") ;;
+    "sp$e" ::= A "mend" (V "$a")) ;;
+   ("$a" ::= V "sp" + 0 ;;
+    ASSERT (V "sp$b" <=? V "sp" + 0 &&? V "sp" + 0 + 1 <=? V "sp$e") ;;
+    "d" ::= A "mem" (V "$a") + 256 * 0) ;;
+   SKIP) ;;
+  "ty" ::= BV.band 8 (V "d") 224 ;;
+  ("$v" ::= V "ty" ;;
+   "$a" ::= V "c" + 22 ;;
+   ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   SKIP) ;;
+  "d" ::= BV.band 8 (V "d") 31 ;;
+  ("$v" ::= V "d" ;;
+   "$a" ::= V "c" + 20 ;;
+   ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   SKIP) ;;
+  WHEN (V "d" >? 27) (
+    WHEN (V "d" !=? 31) (
+      IF (V "ty" ==? 224) (
+        G "ret_load_head" ::= 259 ;;
+        RET) (
+        G "ret_load_head" ::= 261 ;;
+        RET)) ;;
+    CALL "is_scalar_kind" [V "ty"] ;;
+    WHEN (G "ret_is_scalar_kind" ==? 0) (
+      (("$a" ::= V "c" + 23 ;;
+        ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+        "f" ::= A "mem" (V "$a") + 256 * 0) ;;
+       "$v" ::= BV.bor 8 (V "f") 16 ;;
+       "$a" ::= V "c" + 23 ;;
+       ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+       "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+       SKIP) ;;
+      ("$v" ::= V "ty" ;;
+       "$a" ::= V "c" + 22 ;;
+       ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+       "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+       SKIP) ;;
+      G "ret_load_head" ::= 0 ;;
+      RET) ;;
+    IF (V "ty" ==? 224) (
+      G "ret_load_head" ::= 258 ;;
+      RET) (
+      G "ret_load_head" ::= 261 ;;
+      RET)) ;;
+  IF (V "d" <? 24) ("need" ::= 0) ("need" ::= BV.shl 32 1 (V "d" - 24)) ;;
+  WHEN (V "need" !=? 0) (
+    CALL "room_for" [V "c" + 0, V "c$b", V "c$e", BV.add 64 (V "need") 1] ;;
+    WHEN (G "ret_room_for" ==? 0) (
+      G "ret_load_head" ::= 257 ;;
+      RET) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= V "c" + 20 ;;
+     ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    IF (V "need" ==? 1) (
+      (("$a" ::= V "c" + 8 ;;
+        ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+        "sp" ::= A "mem" (V "$a") ;;
+        "sp$b" ::= A "mbase" (V "$a") ;;
+        "sp$e" ::= A "mend" (V "$a")) ;;
+       ("$a" ::= V "sp" + 1 ;;
+        ASSERT (V "sp$b" <=? V "sp" + 1 &&? V "sp" + 1 + 1 <=? V "sp$e") ;;
+        "x" ::= A "mem" (V "$a") + 256 * 0) ;;
+       SKIP) ;;
+      "$v" ::= V "x" ;;
+      "$a" ::= V "c" + 20 ;;
+      ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) (
+      IF (V "need" ==? 2) (
+        ("$a" ::= V "c" + 8 ;;
+         ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+         "sp" ::= A "mem" (V "$a") ;;
+         "sp$b" ::= A "mbase" (V "$a") ;;
+         "sp$e" ::= A "mend" (V "$a")) ;;
+        ("$a" ::= V "sp" + 1 ;;
+         ASSERT (V "sp$b" <=? V "sp" + 1 &&? V "sp" + 1 + 2 <=? V "sp$e") ;;
+         "x" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+        ("$v" ::= V "x" ;;
+         "$a" ::= V "c" + 20 ;;
+         ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+         "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+         "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+         SKIP) ;;
+        ("$a" ::= V "c" + 20 ;;
+         ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+         "x" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+        "$v" ::= BV.bor 16 (BV.bor 16 0 (BV.shl 16 (BV.band 16 (BV.lshr 16 (V "x") 0) 255) 8)) (BV.shl 16 (BV.band 16 (BV.lshr 16 (V "x") 8) 255) 0) ;;
+        "$a" ::= V "c" + 20 ;;
+        ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+        SKIP) (
+        ("$a" ::= V "c" + 23 ;;
+         ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+         "f" ::= A "mem" (V "$a") + 256 * 0) ;;
+        "$v" ::= BV.bor 8 (V "f") (BV.band 8 (V "d") 3) ;;
+        "$a" ::= V "c" + 23 ;;
+        ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        SKIP))) ;;
+  "mt" ::= BV.lshr 8 (V "ty") 5 ;;
+  IF (V "mt" ==? 1) (
+    (("$a" ::= V "c" + 23 ;;
+      ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+      "f" ::= A "mem" (V "$a") + 256 * 0) ;;
+     "$v" ::= BV.bor 8 (V "f") 4 ;;
+     "$a" ::= V "c" + 23 ;;
+     ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    "$v" ::= 0 ;;
+    "$a" ::= V "c" + 22 ;;
+    ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    SKIP) (
+    WHEN (V "mt" ==? 7) (
+      IF (V "d" ==? 20) (
+        ("$v" ::= 0 ;;
+         "$a" ::= V "c" + 20 ;;
+         ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+         "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+         "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+         SKIP) ;;
+        "$v" ::= 245 ;;
+        "$a" ::= V "c" + 22 ;;
+        ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        SKIP) (
+        IF (V "d" ==? 26 ||? V "d" ==? 27 ||? V "d" ==? 21 ||? V "d" ==? 22 ||? V "d" ==? 23 ||? V "d" ==? 25) (
+          WHEN (V "d" ==? 26 ||? V "d" ==? 27) (
+            ("$a" ::= V "c" + 23 ;;
+             ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+             "f" ::= A "mem" (V "$a") + 256 * 0) ;;
+            "$v" ::= BV.bor 8 (V "f") 2 ;;
+            "$a" ::= V "c" + 23 ;;
+            ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+            "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+            SKIP) ;;
+          (("$a" ::= V "c" + 8 ;;
+            ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+            "sp" ::= A "mem" (V "$a") ;;
+            "sp$b" ::= A "mbase" (V "$a") ;;
+            "sp$e" ::= A "mend" (V "$a")) ;;
+           ("$a" ::= V "sp" + 0 ;;
+            ASSERT (V "sp$b" <=? V "sp" + 0 &&? V "sp" + 0 + 1 <=? V "sp$e") ;;
+            "x" ::= A "mem" (V "$a") + 256 * 0) ;;
+           SKIP) ;;
+          "$v" ::= V "x" ;;
+          "$a" ::= V "c" + 22 ;;
+          ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+          "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+          SKIP) (
+          IF (V "d" ==? 24) (
+            ("$a" ::= V "c" + 20 ;;
+             ASSERT (V "c$b" <=? V "c" + 20 &&? V "c" + 20 + 2 <=? V "c$e") ;;
+             "a" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+            WHEN (V "a" <? 32) (
+              ("$v" ::= 255 ;;
+               "$a" ::= V "c" + 22 ;;
+               ASSERT (V "c$b" <=? V "c" + 22 &&? V "c" + 22 + 1 <=? V "c$e") ;;
+               "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+               SKIP) ;;
+              G "ret_load_head" ::= 262 ;;
+              RET)) (
+            WHEN (V "d" ==? 28 ||? V "d" ==? 29 ||? V "d" ==? 30 ||? V "d" ==? 31) (
+              FAIL ;;
+              G "ret_load_head" ::= 258 ;;
+              RET)))))) ;;
+  G "ret_load_head" ::= 0 ;;
+  RET
+
+def open_readerBody : Cmd :=
+  CALL "memset" [V "cx" + 0, V "cx$b", V "cx$e", 0, 16] ;;
+  ("e" ::= V "buf" + V "size" ;;
+   "e$b" ::= V "buf$b" ;;
+   "e$e" ::= V "buf$e") ;;
+  ("$v" ::= V "e" ;;
+   "$a" ::= V "cx" + 0 ;;
+   ASSERT (V "cx$b" <=? V "cx" + 0 &&? V "cx" + 0 + 8 <=? V "cx$e") ;;
+   "mbase"⟦V "$a"⟧ ::= V "e$b" ;;
+   "mend"⟦V "$a"⟧ ::= V "e$e" ;;
+   "mem"⟦V "$a"⟧ ::= V "$v" ;;
+   "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+   SKIP) ;;
+  ("$v" ::= V "mode" ;;
+   "$a" ::= V "cx" + 8 ;;
+   ASSERT (V "cx$b" <=? V "cx" + 8 &&? V "cx" + 8 + 4 <=? V "cx$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+   "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+   SKIP) ;;
+  ("$v" ::= V "cx" ;;
+   "$a" ::= V "c" + 0 ;;
+   ASSERT (V "c$b" <=? V "c" + 0 &&? V "c" + 0 + 8 <=? V "c$e") ;;
+   "mbase"⟦V "$a"⟧ ::= V "cx$b" ;;
+   "mend"⟦V "$a"⟧ ::= V "cx$e" ;;
+   "mem"⟦V "$a"⟧ ::= V "$v" ;;
+   "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+   SKIP) ;;
+  ("$v" ::= V "buf" ;;
+   "$a" ::= V "c" + 8 ;;
+   ASSERT (V "c$b" <=? V "c" + 8 &&? V "c" + 8 + 8 <=? V "c$e") ;;
+   "mbase"⟦V "$a"⟧ ::= V "buf$b" ;;
+   "mend"⟦V "$a"⟧ ::= V "buf$e" ;;
+   "mem"⟦V "$a"⟧ ::= V "$v" ;;
+   "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+   SKIP) ;;
+  ("$v" ::= 1 ;;
+   "$a" ::= V "c" + 16 ;;
+   ASSERT (V "c$b" <=? V "c" + 16 &&? V "c" + 16 + 4 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+   "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+   SKIP) ;;
+  ("$v" ::= 0 ;;
+   "$a" ::= V "c" + 23 ;;
+   ASSERT (V "c$b" <=? V "c" + 23 &&? V "c" + 23 + 1 <=? V "c$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   SKIP) ;;
+  CALL "load_head" [V "c" + 0, V "c$b", V "c$e"] ;;
+  G "ret_open_reader" ::= G "ret_load_head" ;;
+  RET
+
+/-- Open a reader of the library code over the whole input: the context and the
+cursor are heap objects, and the cursor ends on the decoded first head. -/
+def program : Program where
+  ints := [("mem_cap" : GVar), ("heap_top" : GVar), ("stk_cap" : GVar), ("stk_top" : GVar), ("ret_malloc" : GVar), ("ret_malloc$b" : GVar), ("ret_malloc$e" : GVar), ("ret_alloca" : GVar), ("ret_alloca$b" : GVar), ("ret_alloca$e" : GVar), ("ret_galloc" : GVar), ("ret_galloc$b" : GVar), ("ret_galloc$e" : GVar), ("ret_calloc" : GVar), ("ret_calloc$b" : GVar), ("ret_calloc$e" : GVar), ("ret_realloc" : GVar), ("ret_realloc$b" : GVar), ("ret_realloc$e" : GVar), ("ret_memcpy" : GVar), ("ret_memcpy$b" : GVar), ("ret_memcpy$e" : GVar), ("ret_memmove" : GVar), ("ret_memmove$b" : GVar), ("ret_memmove$e" : GVar), ("ret_memset" : GVar), ("ret_memset$b" : GVar), ("ret_memset$e" : GVar), ("ret_memchr" : GVar), ("ret_memchr$b" : GVar), ("ret_memchr$e" : GVar), ("ret_memcmp" : GVar), ("ret_strlen" : GVar), ("$n" : GVar), ("$in" : GVar), ("$in$b" : GVar), ("$in$e" : GVar), ("ret_room_for" : GVar), ("ret_is_scalar_kind" : GVar), ("ret_load_head" : GVar), ("ret_open_reader" : GVar), ("h_err" : GVar), ("h_cx" : GVar), ("h_cx$b" : GVar), ("h_cx$e" : GVar), ("h_c" : GVar), ("h_c$b" : GVar), ("h_c$e" : GVar)]
+  arrays := [("mem", G "mem_cap" + G "stk_cap"), ("mbase", G "mem_cap" + G "stk_cap"), ("mend", G "mem_cap" + G "stk_cap")]
+  procs := [
+    (("malloc", proc ["sz"] ["$a", "$v"] mallocBody) : PName × Proc),
+    (("alloca", proc ["sz"] ["$a", "$v"] allocaBody) : PName × Proc),
+    (("galloc", proc ["sz"] ["i", "$a", "$v"] gallocBody) : PName × Proc),
+    (("calloc", proc ["n", "m"] ["sz", "i", "$a", "$v"] callocBody) : PName × Proc),
+    (("free", proc ["p", "p$b", "p$e"] ["$a", "$v"] freeBody) : PName × Proc),
+    (("realloc", proc ["p", "p$b", "p$e", "sz"] ["i", "k", "$a", "$v"] reallocBody) : PName × Proc),
+    (("memcpy", proc ["d", "d$b", "d$e", "s", "s$b", "s$e", "n"] ["i", "$a", "$v"] memcpyBody) : PName × Proc),
+    (("memmove", proc ["d", "d$b", "d$e", "s", "s$b", "s$e", "n"] ["i", "$a", "$v"] memmoveBody) : PName × Proc),
+    (("memset", proc ["d", "d$b", "d$e", "c", "n"] ["i", "$a", "$v"] memsetBody) : PName × Proc),
+    (("memcmp", proc ["a", "a$b", "a$e", "b", "b$b", "b$e", "n"] ["i", "r", "$a", "$v"] memcmpBody) : PName × Proc),
+    (("strlen", proc ["s", "s$b", "s$e"] ["i", "c", "$a", "$v"] strlenBody) : PName × Proc),
+    (("memchr", proc ["s", "s$b", "s$e", "c", "n"] ["i", "x", "go", "$a", "$v"] memchrBody) : PName × Proc),
+    (("main", proc [] ["$a", "$v"] mainBody) : PName × Proc),
+    (("room_for", proc ["c", "c$b", "c$e", "k"] ["cx", "cx$b", "cx$e", "e", "e$b", "e$e", "p", "p$b", "p$e", "$a", "$v"] room_forBody) : PName × Proc),
+    (("is_scalar_kind", proc ["t"] ["$a", "$v"] is_scalar_kindBody) : PName × Proc),
+    (("load_head", proc ["c", "c$b", "c$e"] ["sp", "sp$b", "sp$e", "f", "d", "ty", "need", "x", "a", "mt", "$a", "$v"] load_headBody) : PName × Proc),
+    (("open_reader", proc ["buf", "buf$b", "buf$e", "size", "mode", "cx", "cx$b", "cx$e", "c", "c$b", "c$e"] ["e", "e$b", "e$e", "$a", "$v"] open_readerBody) : PName × Proc)]
+  main := "main"
+
+/-! ## Specification -/
+
+/-- What the harness assumes of the entry state: the input (`$n` bytes from
+address 1) fits, with `4096` cells to spare for the heap before
+`mem_cap`; the heap and the stack (`stk_cap` cells beyond `mem_cap`) are at
+most `2^48` cells; memory holds bytes; no cell carries pointer bounds. -/
+def memPre : Assn := fun σ =>
+  0 ≤ σ.gv "$n" ∧ 2 + σ.gv "$n" ≤ σ.gv "mem_cap" ∧
+    σ.gv "mem_cap" ≤ 2 ^ 48 ∧ 0 ≤ σ.gv "stk_cap" ∧ σ.gv "stk_cap" ≤ 2 ^ 48 ∧
+    (∀ x ∈ σ.arr "mem", 0 ≤ x ∧ x < 256) ∧
+    (∀ x ∈ σ.arr "mbase", x = 0) ∧ (∀ x ∈ σ.arr "mend", x = 0) ∧
+    1 + σ.gv "$n" + 4096 ≤ σ.gv "mem_cap"
+
+/-- Memory safety: no run faults from an entry state `memPre` admits. -/
+def spec : Spec where
+  pre := memPre
+  post := fun _ _ => True
+
+end LHL.Bench.Memsafe.T177

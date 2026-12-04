@@ -1,0 +1,5 @@
+# Not sent to the image build: local builds, runs, caches.
+.lake/
+runs/
+**/__pycache__/
+.git/

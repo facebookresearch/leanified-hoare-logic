@@ -1,0 +1,61 @@
+65:19: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+73:19: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+106:49: warning: Variable name `hp` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hp
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+121:6: error: Tactic `rfl` failed: The left-hand side
+  q - 1
+is not definitionally equal to the right-hand side
+  p
+
+case hlen.hq
+xs : List Int
+p q : Nat
+hq0 : 0 < q
+hqp : q ≤ p
+hp : p < xs.length
+⊢ q - 1 ≤ p
+123:4: error: No goals to be solved
+127:4: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 1
+  e ≥ 1
+  d ≥ 1
+  d + e ≥ 1
+  c - f ≤ -1
+  b ≥ 0
+  b + e ≥ 1
+  b + d + e ≥ 0
+  a ≥ 0
+  a - d ≥ 1
+where
+ a := ↑((shifted xs p q).set q ((shifted xs p q)[q - 1]?.getD 0)).length
+ b := ↑(xs.length - (p + 1))
+ c := xs[q - 1]?.getD 0
+ d := if ↑(q - 1 + 1) ≤ ↑xs.length then ↑(q - 1 + 1) else ↑xs.length
+ e := ↑(min p xs.length - (q - 1))
+ f := xs[q - 1 + (j - min (q - 1 + 1) xs.length)]?.getD 0
+126:43: warning: This simp argument is unused:
+  getD_drop
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [shifted, getD_append, getD_take, shifted_length _ _ _ hqp hp]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+126:54: warning: This simp argument is unused:
+  shifted_length _ _ _ hqp hp
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [shifted, getD_append, getD_take, getD_drop]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+130:8: warning: declaration uses `sorry`

@@ -1,0 +1,1670 @@
+/-
+  memsafe benchmark `memsafe_075`: program and specification.
+
+  Generated benchmark module (do not edit).  A C library
+  function and its test harness, translated with a bounds assertion before
+  every memory access; the property is memory safety: no run faults from
+  an entry state the precondition admits.  The task is `Holds spec program`
+  or its negation.  Imports only `LHL.Core` and `LHL.Notation`;
+  well-formedness is checked in `T075Wf.lean`.
+
+  SPDX-License-Identifier: Apache-2.0 AND Zlib
+  (this repository's licence and that of the translated C library; its
+  notice is in `NOTICE`, its origin in `docs/PROVENANCE.md`)
+-/
+import LHL.Core
+import LHL.Notation
+
+namespace LHL.Bench.Memsafe.T075
+
+-- Long command sequences (table initialisations) nest deeply, and the
+-- largest programs exceed the default elaboration budget.
+set_option maxRecDepth 100000
+set_option maxHeartbeats 0
+
+def mallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_malloc" ::= G "heap_top" ;;
+    G "ret_malloc$b" ::= G "heap_top" ;;
+    G "ret_malloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    G "ret_malloc" ::= 0 ;;
+    G "ret_malloc$b" ::= 0 ;;
+    G "ret_malloc$e" ::= 0)
+
+def allocaBody : Cmd :=
+  IF (G "stk_top" + V "sz" <=? G "mem_cap" + G "stk_cap") (
+    G "ret_alloca" ::= G "stk_top" ;;
+    G "ret_alloca$b" ::= G "stk_top" ;;
+    G "ret_alloca$e" ::= G "stk_top" + V "sz" ;;
+    G "stk_top" ::= (G "stk_top" + V "sz" + 16) / 16 * 16) (
+    STOP)
+
+def gallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_galloc" ::= G "heap_top" ;;
+    G "ret_galloc$b" ::= G "heap_top" ;;
+    G "ret_galloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    STOP) ;;
+  "i" ::= 0 ;;
+  WHILE (V "i" <? V "sz") (
+    "mem"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "mbase"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "mend"⟦G "ret_galloc" + V "i"⟧ ::= 0 ;;
+    "i" ::= V "i" + 1)
+
+def callocBody : Cmd :=
+  IF (V "n" * V "m" <? 18446744073709551616) (
+    "sz" ::= V "n" * V "m" ;;
+    IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+      G "ret_calloc" ::= G "heap_top" ;;
+      G "ret_calloc$b" ::= G "heap_top" ;;
+      G "ret_calloc$e" ::= G "heap_top" + V "sz" ;;
+      G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+      G "ret_calloc" ::= 0 ;;
+      G "ret_calloc$b" ::= 0 ;;
+      G "ret_calloc$e" ::= 0) ;;
+    WHEN (G "ret_calloc" !=? 0) (
+      "i" ::= 0 ;;
+      WHILE (V "i" <? V "sz") (
+        "mem"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "mbase"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "mend"⟦G "ret_calloc" + V "i"⟧ ::= 0 ;;
+        "i" ::= V "i" + 1))) (
+    G "ret_calloc" ::= 0 ;;
+    G "ret_calloc$b" ::= 0 ;;
+    G "ret_calloc$e" ::= 0)
+
+def freeBody : Cmd :=
+  SKIP
+
+def reallocBody : Cmd :=
+  IF (G "heap_top" + V "sz" <=? G "mem_cap") (
+    G "ret_realloc" ::= G "heap_top" ;;
+    G "ret_realloc$b" ::= G "heap_top" ;;
+    G "ret_realloc$e" ::= G "heap_top" + V "sz" ;;
+    G "heap_top" ::= (G "heap_top" + V "sz" + 16) / 16 * 16) (
+    G "ret_realloc" ::= 0 ;;
+    G "ret_realloc$b" ::= 0 ;;
+    G "ret_realloc$e" ::= 0) ;;
+  WHEN (G "ret_realloc" !=? 0 &&? V "p" !=? 0) (
+    "k" ::= V "p$e" - V "p" ;;
+    WHEN (V "sz" <? V "k") ("k" ::= V "sz") ;;
+    "i" ::= 0 ;;
+    WHILE (V "i" <? V "k") (
+      ("mem"⟦G "ret_realloc" + V "i"⟧ ::= A "mem" (V "p" + V "i") ;;
+       "mbase"⟦G "ret_realloc" + V "i"⟧ ::= A "mbase" (V "p" + V "i") ;;
+       "mend"⟦G "ret_realloc" + V "i"⟧ ::= A "mend" (V "p" + V "i")) ;;
+      "i" ::= V "i" + 1))
+
+def memcpyBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  ASSERT (V "s$b" <=? V "s" + 0 &&? V "s" + 0 + V "n" <=? V "s$e") ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? V "n") (
+     ("mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+      "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+      "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i")) ;;
+     "i" ::= V "i" + 1)) ;;
+  G "ret_memcpy" ::= V "d" + 0 ;;
+  G "ret_memcpy$b" ::= V "d$b" ;;
+  G "ret_memcpy$e" ::= V "d$e"
+
+def memmoveBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  ASSERT (V "s$b" <=? V "s" + 0 &&? V "s" + 0 + V "n" <=? V "s$e") ;;
+  IF (V "d" <=? V "s") (
+    "i" ::= 0 ;;
+    WHILE (V "i" <? V "n") (
+      ("mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+       "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+       "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i")) ;;
+      "i" ::= V "i" + 1)) (
+    "i" ::= V "n" ;;
+    WHILE (V "i" >? 0) (
+      "i" ::= V "i" - 1 ;;
+      "mem"⟦V "d" + V "i"⟧ ::= A "mem" (V "s" + V "i") ;;
+      "mbase"⟦V "d" + V "i"⟧ ::= A "mbase" (V "s" + V "i") ;;
+      "mend"⟦V "d" + V "i"⟧ ::= A "mend" (V "s" + V "i"))) ;;
+  G "ret_memmove" ::= V "d" + 0 ;;
+  G "ret_memmove$b" ::= V "d$b" ;;
+  G "ret_memmove$e" ::= V "d$e"
+
+def memsetBody : Cmd :=
+  ASSERT (V "d$b" <=? V "d" + 0 &&? V "d" + 0 + V "n" <=? V "d$e") ;;
+  "i" ::= 0 ;;
+  WHILE (V "i" <? V "n") (
+    "mem"⟦V "d" + V "i"⟧ ::= BV.cast 8 (V "c") ;;
+    "mbase"⟦V "d" + V "i"⟧ ::= 0 ;;
+    "mend"⟦V "d" + V "i"⟧ ::= 0 ;;
+    "i" ::= V "i" + 1) ;;
+  G "ret_memset" ::= V "d" + 0 ;;
+  G "ret_memset$b" ::= V "d$b" ;;
+  G "ret_memset$e" ::= V "d$e"
+
+def memcmpBody : Cmd :=
+  ASSERT (V "a$b" <=? V "a" + 0 &&? V "a" + 0 + V "n" <=? V "a$e") ;;
+  ASSERT (V "b$b" <=? V "b" + 0 &&? V "b" + 0 + V "n" <=? V "b$e") ;;
+  "i" ::= 0 ;;
+  "r" ::= 0 ;;
+  WHILE (V "r" ==? 0 &&? V "i" <? V "n") (
+    "r" ::= A "mem" (V "a" + V "i") - A "mem" (V "b" + V "i") ;;
+    "i" ::= V "i" + 1) ;;
+  G "ret_memcmp" ::= V "r"
+
+def strlenBody : Cmd :=
+  "i" ::= 0 ;;
+  ("$a" ::= V "s" + V "i" ;;
+   ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+   "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+  WHILE (V "c" !=? 0) (
+    "i" ::= V "i" + 1 ;;
+    "$a" ::= V "s" + V "i" ;;
+    ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+    "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+  G "ret_strlen" ::= V "i"
+
+def memchrBody : Cmd :=
+  "i" ::= 0 ;;
+  "go" ::= 1 ;;
+  (G "ret_memchr" ::= 0 ;;
+   G "ret_memchr$b" ::= 0 ;;
+   G "ret_memchr$e" ::= 0) ;;
+  WHILE (V "go" ==? 1 &&? V "i" <? V "n") (
+    ("$a" ::= V "s" + V "i" ;;
+     ASSERT (V "s$b" <=? V "s" + V "i" &&? V "s" + V "i" + 1 <=? V "s$e") ;;
+     "x" ::= A "mem" (V "$a") + 256 * 0) ;;
+    IF (V "x" ==? BV.cast 8 (V "c")) (
+      (G "ret_memchr" ::= V "s" + V "i" ;;
+       G "ret_memchr$b" ::= V "s$b" ;;
+       G "ret_memchr$e" ::= V "s$e") ;;
+      "go" ::= 0) (
+      "i" ::= V "i" + 1))
+
+def mainBody : Cmd :=
+  (G "$in" ::= 1 ;;
+   G "$in$b" ::= 1 ;;
+   G "$in$e" ::= 1 + G "$n" ;;
+   G "heap_top" ::= (1 + G "$n" + 16) / 16 * 16 ;;
+   G "stk_top" ::= G "mem_cap") ;;
+  ((CALL "galloc" [19] ;;
+    (G "g_order" ::= G "ret_galloc" + 0 ;;
+     G "g_order$b" ::= G "ret_galloc$b" ;;
+     G "g_order$e" ::= G "ret_galloc$e") ;;
+    ("$v" ::= 16 ;;
+     "$a" ::= G "g_order" + 0 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 0 &&? G "g_order" + 0 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 17 ;;
+     "$a" ::= G "g_order" + 1 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 1 &&? G "g_order" + 1 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 18 ;;
+     "$a" ::= G "g_order" + 2 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 2 &&? G "g_order" + 2 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_order" + 3 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 3 &&? G "g_order" + 3 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 8 ;;
+     "$a" ::= G "g_order" + 4 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 4 &&? G "g_order" + 4 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 7 ;;
+     "$a" ::= G "g_order" + 5 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 5 &&? G "g_order" + 5 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 9 ;;
+     "$a" ::= G "g_order" + 6 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 6 &&? G "g_order" + 6 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 6 ;;
+     "$a" ::= G "g_order" + 7 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 7 &&? G "g_order" + 7 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 10 ;;
+     "$a" ::= G "g_order" + 8 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 8 &&? G "g_order" + 8 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_order" + 9 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 9 &&? G "g_order" + 9 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 11 ;;
+     "$a" ::= G "g_order" + 10 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 10 &&? G "g_order" + 10 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_order" + 11 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 11 &&? G "g_order" + 11 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 12 ;;
+     "$a" ::= G "g_order" + 12 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 12 &&? G "g_order" + 12 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_order" + 13 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 13 &&? G "g_order" + 13 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 13 ;;
+     "$a" ::= G "g_order" + 14 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 14 &&? G "g_order" + 14 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_order" + 15 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 15 &&? G "g_order" + 15 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 14 ;;
+     "$a" ::= G "g_order" + 16 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 16 &&? G "g_order" + 16 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_order" + 17 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 17 &&? G "g_order" + 17 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 15 ;;
+     "$a" ::= G "g_order" + 18 ;;
+     ASSERT (G "g_order$b" <=? G "g_order" + 18 &&? G "g_order" + 18 + 1 <=? G "g_order$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    SKIP) ;;
+   (CALL "galloc" [30] ;;
+    (G "g_len_extra" ::= G "ret_galloc" + 0 ;;
+     G "g_len_extra$b" ::= G "ret_galloc$b" ;;
+     G "g_len_extra$e" ::= G "ret_galloc$e") ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 0 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 0 &&? G "g_len_extra" + 0 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 1 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 1 &&? G "g_len_extra" + 1 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 2 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 2 &&? G "g_len_extra" + 2 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 3 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 3 &&? G "g_len_extra" + 3 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 4 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 4 &&? G "g_len_extra" + 4 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 5 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 5 &&? G "g_len_extra" + 5 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 6 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 6 &&? G "g_len_extra" + 6 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 7 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 7 &&? G "g_len_extra" + 7 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_len_extra" + 8 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 8 &&? G "g_len_extra" + 8 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_len_extra" + 9 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 9 &&? G "g_len_extra" + 9 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_len_extra" + 10 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 10 &&? G "g_len_extra" + 10 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_len_extra" + 11 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 11 &&? G "g_len_extra" + 11 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_len_extra" + 12 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 12 &&? G "g_len_extra" + 12 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_len_extra" + 13 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 13 &&? G "g_len_extra" + 13 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_len_extra" + 14 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 14 &&? G "g_len_extra" + 14 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_len_extra" + 15 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 15 &&? G "g_len_extra" + 15 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_len_extra" + 16 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 16 &&? G "g_len_extra" + 16 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_len_extra" + 17 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 17 &&? G "g_len_extra" + 17 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_len_extra" + 18 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 18 &&? G "g_len_extra" + 18 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_len_extra" + 19 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 19 &&? G "g_len_extra" + 19 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_len_extra" + 20 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 20 &&? G "g_len_extra" + 20 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_len_extra" + 21 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 21 &&? G "g_len_extra" + 21 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_len_extra" + 22 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 22 &&? G "g_len_extra" + 22 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_len_extra" + 23 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 23 &&? G "g_len_extra" + 23 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_len_extra" + 24 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 24 &&? G "g_len_extra" + 24 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_len_extra" + 25 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 25 &&? G "g_len_extra" + 25 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_len_extra" + 26 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 26 &&? G "g_len_extra" + 26 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_len_extra" + 27 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 27 &&? G "g_len_extra" + 27 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_extra" + 28 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 28 &&? G "g_len_extra" + 28 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 127 ;;
+     "$a" ::= G "g_len_extra" + 29 ;;
+     ASSERT (G "g_len_extra$b" <=? G "g_len_extra" + 29 &&? G "g_len_extra" + 29 + 1 <=? G "g_len_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    SKIP) ;;
+   (CALL "galloc" [60] ;;
+    (G "g_len_base" ::= G "ret_galloc" + 0 ;;
+     G "g_len_base$b" ::= G "ret_galloc$b" ;;
+     G "g_len_base$e" ::= G "ret_galloc$e") ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_len_base" + 0 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 0 &&? G "g_len_base" + 0 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_len_base" + 2 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 2 &&? G "g_len_base" + 2 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_len_base" + 4 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 4 &&? G "g_len_base" + 4 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 6 ;;
+     "$a" ::= G "g_len_base" + 6 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 6 &&? G "g_len_base" + 6 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 7 ;;
+     "$a" ::= G "g_len_base" + 8 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 8 &&? G "g_len_base" + 8 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 8 ;;
+     "$a" ::= G "g_len_base" + 10 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 10 &&? G "g_len_base" + 10 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 9 ;;
+     "$a" ::= G "g_len_base" + 12 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 12 &&? G "g_len_base" + 12 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 10 ;;
+     "$a" ::= G "g_len_base" + 14 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 14 &&? G "g_len_base" + 14 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 11 ;;
+     "$a" ::= G "g_len_base" + 16 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 16 &&? G "g_len_base" + 16 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 13 ;;
+     "$a" ::= G "g_len_base" + 18 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 18 &&? G "g_len_base" + 18 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 15 ;;
+     "$a" ::= G "g_len_base" + 20 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 20 &&? G "g_len_base" + 20 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 17 ;;
+     "$a" ::= G "g_len_base" + 22 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 22 &&? G "g_len_base" + 22 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 19 ;;
+     "$a" ::= G "g_len_base" + 24 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 24 &&? G "g_len_base" + 24 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 23 ;;
+     "$a" ::= G "g_len_base" + 26 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 26 &&? G "g_len_base" + 26 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 27 ;;
+     "$a" ::= G "g_len_base" + 28 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 28 &&? G "g_len_base" + 28 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 31 ;;
+     "$a" ::= G "g_len_base" + 30 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 30 &&? G "g_len_base" + 30 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 35 ;;
+     "$a" ::= G "g_len_base" + 32 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 32 &&? G "g_len_base" + 32 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 43 ;;
+     "$a" ::= G "g_len_base" + 34 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 34 &&? G "g_len_base" + 34 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 51 ;;
+     "$a" ::= G "g_len_base" + 36 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 36 &&? G "g_len_base" + 36 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 59 ;;
+     "$a" ::= G "g_len_base" + 38 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 38 &&? G "g_len_base" + 38 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 67 ;;
+     "$a" ::= G "g_len_base" + 40 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 40 &&? G "g_len_base" + 40 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 83 ;;
+     "$a" ::= G "g_len_base" + 42 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 42 &&? G "g_len_base" + 42 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 99 ;;
+     "$a" ::= G "g_len_base" + 44 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 44 &&? G "g_len_base" + 44 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 115 ;;
+     "$a" ::= G "g_len_base" + 46 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 46 &&? G "g_len_base" + 46 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 131 ;;
+     "$a" ::= G "g_len_base" + 48 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 48 &&? G "g_len_base" + 48 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 163 ;;
+     "$a" ::= G "g_len_base" + 50 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 50 &&? G "g_len_base" + 50 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 195 ;;
+     "$a" ::= G "g_len_base" + 52 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 52 &&? G "g_len_base" + 52 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 227 ;;
+     "$a" ::= G "g_len_base" + 54 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 54 &&? G "g_len_base" + 54 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 258 ;;
+     "$a" ::= G "g_len_base" + 56 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 56 &&? G "g_len_base" + 56 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_len_base" + 58 ;;
+     ASSERT (G "g_len_base$b" <=? G "g_len_base" + 58 &&? G "g_len_base" + 58 + 2 <=? G "g_len_base$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+    SKIP) ;;
+   (CALL "galloc" [30] ;;
+    (G "g_far_extra" ::= G "ret_galloc" + 0 ;;
+     G "g_far_extra$b" ::= G "ret_galloc$b" ;;
+     G "g_far_extra$e" ::= G "ret_galloc$e") ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_far_extra" + 0 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 0 &&? G "g_far_extra" + 0 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_far_extra" + 1 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 1 &&? G "g_far_extra" + 1 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_far_extra" + 2 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 2 &&? G "g_far_extra" + 2 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 0 ;;
+     "$a" ::= G "g_far_extra" + 3 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 3 &&? G "g_far_extra" + 3 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_far_extra" + 4 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 4 &&? G "g_far_extra" + 4 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 1 ;;
+     "$a" ::= G "g_far_extra" + 5 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 5 &&? G "g_far_extra" + 5 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_far_extra" + 6 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 6 &&? G "g_far_extra" + 6 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 2 ;;
+     "$a" ::= G "g_far_extra" + 7 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 7 &&? G "g_far_extra" + 7 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_far_extra" + 8 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 8 &&? G "g_far_extra" + 8 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 3 ;;
+     "$a" ::= G "g_far_extra" + 9 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 9 &&? G "g_far_extra" + 9 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_far_extra" + 10 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 10 &&? G "g_far_extra" + 10 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 4 ;;
+     "$a" ::= G "g_far_extra" + 11 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 11 &&? G "g_far_extra" + 11 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_far_extra" + 12 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 12 &&? G "g_far_extra" + 12 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 5 ;;
+     "$a" ::= G "g_far_extra" + 13 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 13 &&? G "g_far_extra" + 13 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 6 ;;
+     "$a" ::= G "g_far_extra" + 14 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 14 &&? G "g_far_extra" + 14 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 6 ;;
+     "$a" ::= G "g_far_extra" + 15 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 15 &&? G "g_far_extra" + 15 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 7 ;;
+     "$a" ::= G "g_far_extra" + 16 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 16 &&? G "g_far_extra" + 16 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 7 ;;
+     "$a" ::= G "g_far_extra" + 17 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 17 &&? G "g_far_extra" + 17 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 8 ;;
+     "$a" ::= G "g_far_extra" + 18 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 18 &&? G "g_far_extra" + 18 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 8 ;;
+     "$a" ::= G "g_far_extra" + 19 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 19 &&? G "g_far_extra" + 19 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 9 ;;
+     "$a" ::= G "g_far_extra" + 20 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 20 &&? G "g_far_extra" + 20 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 9 ;;
+     "$a" ::= G "g_far_extra" + 21 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 21 &&? G "g_far_extra" + 21 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 10 ;;
+     "$a" ::= G "g_far_extra" + 22 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 22 &&? G "g_far_extra" + 22 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 10 ;;
+     "$a" ::= G "g_far_extra" + 23 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 23 &&? G "g_far_extra" + 23 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 11 ;;
+     "$a" ::= G "g_far_extra" + 24 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 24 &&? G "g_far_extra" + 24 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 11 ;;
+     "$a" ::= G "g_far_extra" + 25 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 25 &&? G "g_far_extra" + 25 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 12 ;;
+     "$a" ::= G "g_far_extra" + 26 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 26 &&? G "g_far_extra" + 26 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 12 ;;
+     "$a" ::= G "g_far_extra" + 27 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 27 &&? G "g_far_extra" + 27 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 13 ;;
+     "$a" ::= G "g_far_extra" + 28 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 28 &&? G "g_far_extra" + 28 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    ("$v" ::= 13 ;;
+     "$a" ::= G "g_far_extra" + 29 ;;
+     ASSERT (G "g_far_extra$b" <=? G "g_far_extra" + 29 &&? G "g_far_extra" + 29 + 1 <=? G "g_far_extra$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     SKIP) ;;
+    SKIP) ;;
+   CALL "galloc" [60] ;;
+   (G "g_far_base" ::= G "ret_galloc" + 0 ;;
+    G "g_far_base$b" ::= G "ret_galloc$b" ;;
+    G "g_far_base$e" ::= G "ret_galloc$e") ;;
+   ("$v" ::= 1 ;;
+    "$a" ::= G "g_far_base" + 0 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 0 &&? G "g_far_base" + 0 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 2 ;;
+    "$a" ::= G "g_far_base" + 2 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 2 &&? G "g_far_base" + 2 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 3 ;;
+    "$a" ::= G "g_far_base" + 4 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 4 &&? G "g_far_base" + 4 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 4 ;;
+    "$a" ::= G "g_far_base" + 6 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 6 &&? G "g_far_base" + 6 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 5 ;;
+    "$a" ::= G "g_far_base" + 8 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 8 &&? G "g_far_base" + 8 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 7 ;;
+    "$a" ::= G "g_far_base" + 10 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 10 &&? G "g_far_base" + 10 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 9 ;;
+    "$a" ::= G "g_far_base" + 12 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 12 &&? G "g_far_base" + 12 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 13 ;;
+    "$a" ::= G "g_far_base" + 14 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 14 &&? G "g_far_base" + 14 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 17 ;;
+    "$a" ::= G "g_far_base" + 16 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 16 &&? G "g_far_base" + 16 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 25 ;;
+    "$a" ::= G "g_far_base" + 18 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 18 &&? G "g_far_base" + 18 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 33 ;;
+    "$a" ::= G "g_far_base" + 20 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 20 &&? G "g_far_base" + 20 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 49 ;;
+    "$a" ::= G "g_far_base" + 22 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 22 &&? G "g_far_base" + 22 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 65 ;;
+    "$a" ::= G "g_far_base" + 24 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 24 &&? G "g_far_base" + 24 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 97 ;;
+    "$a" ::= G "g_far_base" + 26 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 26 &&? G "g_far_base" + 26 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 129 ;;
+    "$a" ::= G "g_far_base" + 28 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 28 &&? G "g_far_base" + 28 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 193 ;;
+    "$a" ::= G "g_far_base" + 30 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 30 &&? G "g_far_base" + 30 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 257 ;;
+    "$a" ::= G "g_far_base" + 32 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 32 &&? G "g_far_base" + 32 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 385 ;;
+    "$a" ::= G "g_far_base" + 34 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 34 &&? G "g_far_base" + 34 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 513 ;;
+    "$a" ::= G "g_far_base" + 36 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 36 &&? G "g_far_base" + 36 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 769 ;;
+    "$a" ::= G "g_far_base" + 38 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 38 &&? G "g_far_base" + 38 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 1025 ;;
+    "$a" ::= G "g_far_base" + 40 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 40 &&? G "g_far_base" + 40 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 1537 ;;
+    "$a" ::= G "g_far_base" + 42 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 42 &&? G "g_far_base" + 42 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 2049 ;;
+    "$a" ::= G "g_far_base" + 44 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 44 &&? G "g_far_base" + 44 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 3073 ;;
+    "$a" ::= G "g_far_base" + 46 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 46 &&? G "g_far_base" + 46 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 4097 ;;
+    "$a" ::= G "g_far_base" + 48 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 48 &&? G "g_far_base" + 48 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 6145 ;;
+    "$a" ::= G "g_far_base" + 50 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 50 &&? G "g_far_base" + 50 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 8193 ;;
+    "$a" ::= G "g_far_base" + 52 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 52 &&? G "g_far_base" + 52 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 12289 ;;
+    "$a" ::= G "g_far_base" + 54 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 54 &&? G "g_far_base" + 54 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 16385 ;;
+    "$a" ::= G "g_far_base" + 56 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 56 &&? G "g_far_base" + 56 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   ("$v" ::= 24577 ;;
+    "$a" ::= G "g_far_base" + 58 ;;
+    ASSERT (G "g_far_base$b" <=? G "g_far_base" + 58 &&? G "g_far_base" + 58 + 2 <=? G "g_far_base$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    SKIP) ;;
+   SKIP) ;;
+  CALL "malloc" [1280] ;;
+  (G "h_st" ::= G "ret_malloc" + 0 ;;
+   G "h_st$b" ::= G "ret_malloc$b" ;;
+   G "h_st$e" ::= G "ret_malloc$e") ;;
+  CALL "memset" [G "h_st" + 0, G "h_st$b", G "h_st$e", 0, 1280] ;;
+  ("$v" ::= G "$in" ;;
+   "$a" ::= G "h_st" + 0 ;;
+   ASSERT (G "h_st$b" <=? G "h_st" + 0 &&? G "h_st" + 0 + 8 <=? G "h_st$e") ;;
+   "mbase"⟦V "$a"⟧ ::= G "$in$b" ;;
+   "mend"⟦V "$a"⟧ ::= G "$in$e" ;;
+   "mem"⟦V "$a"⟧ ::= V "$v" ;;
+   "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+   SKIP) ;;
+  ("e" ::= G "$in" + G "$n" ;;
+   "e$b" ::= G "$in$b" ;;
+   "e$e" ::= G "$in$e") ;;
+  ("$v" ::= V "e" ;;
+   "$a" ::= G "h_st" + 8 ;;
+   ASSERT (G "h_st$b" <=? G "h_st" + 8 &&? G "h_st" + 8 + 8 <=? G "h_st$e") ;;
+   "mbase"⟦V "$a"⟧ ::= V "e$b" ;;
+   "mend"⟦V "$a"⟧ ::= V "e$e" ;;
+   "mem"⟦V "$a"⟧ ::= V "$v" ;;
+   "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+   "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+   SKIP) ;;
+  CALL "read_codes" [G "h_st" + 0, G "h_st$b", G "h_st$e", G "h_st" + 56, G "h_st$b", G "h_st$e", G "h_st" + 668, G "h_st$b", G "h_st$e"] ;;
+  G "h_r" ::= G "ret_read_codes"
+
+def get_u16Body : Cmd :=
+  ("$a" ::= V "p" + 0 ;;
+   ASSERT (V "p$b" <=? V "p" + 0 &&? V "p" + 0 + 1 <=? V "p$e") ;;
+   "lo" ::= A "mem" (V "$a") + 256 * 0) ;;
+  ("$a" ::= V "p" + 1 ;;
+   ASSERT (V "p$b" <=? V "p" + 1 &&? V "p" + 1 + 1 <=? V "p$e") ;;
+   "hi" ::= A "mem" (V "$a") + 256 * 0) ;;
+  G "ret_get_u16" ::= BV.bor 32 (V "lo") (BV.shl 32 (V "hi") 8) ;;
+  RET
+
+def set_static_codesBody : Cmd :=
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 16) (
+     ("$a" ::= V "a" + 0 ;;
+      "$v" ::= 32 ;;
+      ASSERT (V "$v" >=? 0 &&? V "a$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "a$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 0 ;;
+      "$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("$v" ::= 24 ;;
+   "$a" ::= V "a" + (0 + 2 * 7) ;;
+   ASSERT (V "a$b" <=? V "a" + (0 + 2 * 7) &&? V "a" + (0 + 2 * 7) + 2 <=? V "a$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   SKIP) ;;
+  ("$v" ::= 152 ;;
+   "$a" ::= V "a" + (0 + 2 * 8) ;;
+   ASSERT (V "a$b" <=? V "a" + (0 + 2 * 8) &&? V "a" + (0 + 2 * 8) + 2 <=? V "a$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   SKIP) ;;
+  ("$v" ::= 112 ;;
+   "$a" ::= V "a" + (0 + 2 * 9) ;;
+   ASSERT (V "a$b" <=? V "a" + (0 + 2 * 9) &&? V "a" + (0 + 2 * 9) + 2 <=? V "a$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   SKIP) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 24) (
+     ("$a" ::= V "a" + 32 ;;
+      "$v" ::= 576 ;;
+      ASSERT (V "$v" >=? 0 &&? V "a$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "a$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 256 + V "i" ;;
+      "$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 144) (
+     ("$a" ::= V "a" + 32 ;;
+      "$v" ::= 576 ;;
+      ASSERT (V "$v" >=? 0 &&? V "a$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "a$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= V "i" ;;
+      "$a" ::= V "q" + 2 * (24 + V "i") ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * (24 + V "i") &&? V "q" + 2 * (24 + V "i") + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 8) (
+     ("$a" ::= V "a" + 32 ;;
+      "$v" ::= 576 ;;
+      ASSERT (V "$v" >=? 0 &&? V "a$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "a$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 280 + V "i" ;;
+      "$a" ::= V "q" + 2 * (24 + 144 + V "i") ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * (24 + 144 + V "i") &&? V "q" + 2 * (24 + 144 + V "i") + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 112) (
+     ("$a" ::= V "a" + 32 ;;
+      "$v" ::= 576 ;;
+      ASSERT (V "$v" >=? 0 &&? V "a$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "a$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 144 + V "i" ;;
+      "$a" ::= V "q" + 2 * (24 + 144 + 8 + V "i") ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * (24 + 144 + 8 + V "i") &&? V "q" + 2 * (24 + 144 + 8 + V "i") + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("$v" ::= 285 ;;
+   "$a" ::= V "a" + 608 ;;
+   ASSERT (V "a$b" <=? V "a" + 608 &&? V "a" + 608 + 4 <=? V "a$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+   "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+   SKIP) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 16) (
+     ("$a" ::= V "b" + 0 ;;
+      "$v" ::= 32 ;;
+      ASSERT (V "$v" >=? 0 &&? V "b$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "b$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 0 ;;
+      "$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  ("$v" ::= 32 ;;
+   "$a" ::= V "b" + (0 + 2 * 5) ;;
+   ASSERT (V "b$b" <=? V "b" + (0 + 2 * 5) &&? V "b" + (0 + 2 * 5) + 2 <=? V "b$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   SKIP) ;;
+  ("i" ::= 0 ;;
+   WHILE (V "i" <? 32) (
+     ("$a" ::= V "b" + 32 ;;
+      "$v" ::= 576 ;;
+      ASSERT (V "$v" >=? 0 &&? V "b$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "b$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= V "i" ;;
+      "$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= V "i" + 1)) ;;
+  "$v" ::= 29 ;;
+  "$a" ::= V "b" + 608 ;;
+  ASSERT (V "b$b" <=? V "b" + 608 &&? V "b" + 608 + 4 <=? V "b$e") ;;
+  "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+  "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+  "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+  "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+  SKIP
+
+def make_codeBody : Cmd :=
+  "$sp" ::= G "stk_top" ;;
+  (CALL "alloca" [32] ;;
+   ("first" ::= G "ret_alloca" + 0 ;;
+    "first$b" ::= G "ret_alloca$b" ;;
+    "first$e" ::= G "ret_alloca$e") ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? 16) (
+     ("$a" ::= V "tr" + 0 ;;
+      "$v" ::= 32 ;;
+      ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$v" ::= 0 ;;
+      "$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   ("$v" ::= -1 ;;
+    "$a" ::= V "tr" + 608 ;;
+    ASSERT (V "tr$b" <=? V "tr" + 608 &&? V "tr" + 608 + 4 <=? V "tr$e") ;;
+    "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+    "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+    "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+    "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+    SKIP) ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? V "k") (
+     ("$a" ::= V "ln" + V "i" ;;
+      ASSERT (V "ln$b" <=? V "ln" + V "i" &&? V "ln" + V "i" + 1 <=? V "ln$e") ;;
+      "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+     WHEN (V "c" !=? 0) (
+       ("$v" ::= V "i" ;;
+        "$a" ::= V "tr" + 608 ;;
+        ASSERT (V "tr$b" <=? V "tr" + 608 &&? V "tr" + 608 + 4 <=? V "tr$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+        "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+        "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+        SKIP) ;;
+       ("$a" ::= V "ln" + V "i" ;;
+        ASSERT (V "ln$b" <=? V "ln" + V "i" &&? V "ln" + V "i" + 1 <=? V "ln$e") ;;
+        "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+       ("$a" ::= V "tr" + 0 ;;
+        "$v" ::= 32 ;;
+        ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+        "q" ::= V "$a" ;;
+        "q$b" ::= V "$a" ;;
+        "q$e" ::= V "$a" + V "$v") ;;
+       ("$a" ::= V "q" + 2 * V "c" ;;
+        ASSERT (V "q$b" <=? V "q" + 2 * V "c" &&? V "q" + 2 * V "c" + 2 <=? V "q$e") ;;
+        "x" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+       "$v" ::= V "x" + 1 ;;
+       "$a" ::= V "q" + 2 * V "c" ;;
+       ASSERT (V "q$b" <=? V "q" + 2 * V "c" &&? V "q" + 2 * V "c" + 2 <=? V "q$e") ;;
+       "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+       "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+       SKIP) ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   "room" ::= 1 ;;
+   "ncodes" ::= 0 ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? 16) (
+     ("$a" ::= V "tr" + 0 ;;
+      "$v" ::= 32 ;;
+      ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+      "q" ::= V "$a" ;;
+      "q$b" ::= V "$a" ;;
+      "q$e" ::= V "$a" + V "$v") ;;
+     ("$a" ::= V "q" + 2 * V "i" ;;
+      ASSERT (V "q$b" <=? V "q" + 2 * V "i" &&? V "q" + 2 * V "i" + 2 <=? V "q$e") ;;
+      "used" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+     WHEN (V "room" <? V "used") (
+       G "ret_make_code" ::= -3 ;;
+       G "stk_top" ::= V "$sp" ;;
+       RET) ;;
+     "room" ::= BV.mul 32 2 (BV.sub 32 (V "room") (V "used")) ;;
+     ("$v" ::= V "ncodes" ;;
+      "$a" ::= V "first" + 2 * V "i" ;;
+      ASSERT (V "first$b" <=? V "first" + 2 * V "i" &&? V "first" + 2 * V "i" + 2 <=? V "first$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     "ncodes" ::= BV.add 32 (V "ncodes") (V "used") ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   WHEN (V "ncodes" >? 1 &&? V "room" >? 0) (
+     G "ret_make_code" ::= -3 ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   WHEN (V "ncodes" ==? 1) (
+     ("$a" ::= V "tr" + (0 + 2 * 1) ;;
+      ASSERT (V "tr$b" <=? V "tr" + (0 + 2 * 1) &&? V "tr" + (0 + 2 * 1) + 2 <=? V "tr$e") ;;
+      "x" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+     WHEN (V "x" !=? 1) (
+       G "ret_make_code" ::= -3 ;;
+       G "stk_top" ::= V "$sp" ;;
+       RET)) ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? V "k") (
+     ("$a" ::= V "ln" + V "i" ;;
+      ASSERT (V "ln$b" <=? V "ln" + V "i" &&? V "ln" + V "i" + 1 <=? V "ln$e") ;;
+      "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+     WHEN (V "c" !=? 0) (
+       ("$a" ::= V "ln" + V "i" ;;
+        ASSERT (V "ln$b" <=? V "ln" + V "i" &&? V "ln" + V "i" + 1 <=? V "ln$e") ;;
+        "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+       ("$a" ::= V "first" + 2 * V "c" ;;
+        ASSERT (V "first$b" <=? V "first" + 2 * V "c" &&? V "first" + 2 * V "c" + 2 <=? V "first$e") ;;
+        "o" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+       ("$v" ::= V "o" + 1 ;;
+        "$a" ::= V "first" + 2 * V "c" ;;
+        ASSERT (V "first$b" <=? V "first" + 2 * V "c" &&? V "first" + 2 * V "c" + 2 <=? V "first$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+        SKIP) ;;
+       ("$a" ::= V "tr" + 32 ;;
+        "$v" ::= 576 ;;
+        ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+        "q" ::= V "$a" ;;
+        "q$b" ::= V "$a" ;;
+        "q$e" ::= V "$a" + V "$v") ;;
+       "$v" ::= V "i" ;;
+       "$a" ::= V "q" + 2 * V "o" ;;
+       ASSERT (V "q$b" <=? V "q" + 2 * V "o" &&? V "q" + 2 * V "o" + 2 <=? V "q$e") ;;
+       "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+       "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+       SKIP) ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   WHEN (V "ncodes" ==? 1) (
+     ("$v" ::= 2 ;;
+      "$a" ::= V "tr" + (0 + 2 * 1) ;;
+      ASSERT (V "tr$b" <=? V "tr" + (0 + 2 * 1) &&? V "tr" + (0 + 2 * 1) + 2 <=? V "tr$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      SKIP) ;;
+     (("$a" ::= V "tr" + 608 ;;
+       ASSERT (V "tr$b" <=? V "tr" + 608 &&? V "tr" + 608 + 4 <=? V "tr$e") ;;
+       "t" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+      WHEN (V "t" >=? 2147483648) ("t" ::= V "t" - 4294967296)) ;;
+     "$v" ::= V "t" + 1 ;;
+     "$a" ::= V "tr" + (32 + 2 * 1) ;;
+     ASSERT (V "tr$b" <=? V "tr" + (32 + 2 * 1) &&? V "tr" + (32 + 2 * 1) + 2 <=? V "tr$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     SKIP) ;;
+   G "ret_make_code" ::= 0 ;;
+   G "stk_top" ::= V "$sp" ;;
+   RET) ;;
+  G "stk_top" ::= V "$sp"
+
+def fill_bitsBody : Cmd :=
+  (("$a" ::= V "st" + 20 ;;
+    ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+    "nb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+   WHEN (V "nb" >=? 2147483648) ("nb" ::= V "nb" - 4294967296)) ;;
+  WHILE (V "nb" <? V "k") (
+    ("$a" ::= V "st" + 0 ;;
+     ASSERT (V "st$b" <=? V "st" + 0 &&? V "st" + 0 + 8 <=? V "st$e") ;;
+     "s" ::= A "mem" (V "$a") ;;
+     "s$b" ::= A "mbase" (V "$a") ;;
+     "s$e" ::= A "mend" (V "$a")) ;;
+    ("$a" ::= V "st" + 8 ;;
+     ASSERT (V "st$b" <=? V "st" + 8 &&? V "st" + 8 + 8 <=? V "st$e") ;;
+     "se" ::= A "mem" (V "$a") ;;
+     "se$b" ::= A "mbase" (V "$a") ;;
+     "se$e" ::= A "mend" (V "$a")) ;;
+    IF (V "s" !=? V "se") (
+      ("$a" ::= V "st" + 0 ;;
+       ASSERT (V "st$b" <=? V "st" + 0 &&? V "st" + 0 + 8 <=? V "st$e") ;;
+       "s" ::= A "mem" (V "$a") ;;
+       "s$b" ::= A "mbase" (V "$a") ;;
+       "s$e" ::= A "mend" (V "$a")) ;;
+      ("s1" ::= V "s" + 1 ;;
+       "s1$b" ::= V "s$b" ;;
+       "s1$e" ::= V "s$e") ;;
+      ("$v" ::= V "s1" ;;
+       "$a" ::= V "st" + 0 ;;
+       ASSERT (V "st$b" <=? V "st" + 0 &&? V "st" + 0 + 8 <=? V "st$e") ;;
+       "mbase"⟦V "$a"⟧ ::= V "s1$b" ;;
+       "mend"⟦V "$a"⟧ ::= V "s1$e" ;;
+       "mem"⟦V "$a"⟧ ::= V "$v" ;;
+       "mem"⟦V "$a" + 1⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 2⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 3⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 4⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 5⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 6⟧ ::= 0 ;;
+       "mem"⟦V "$a" + 7⟧ ::= 0 ;;
+       SKIP) ;;
+      ("$a" ::= V "s" + 0 ;;
+       ASSERT (V "s$b" <=? V "s" + 0 &&? V "s" + 0 + 1 <=? V "s$e") ;;
+       "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+      (("$a" ::= V "st" + 20 ;;
+        ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+        "nb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+       WHEN (V "nb" >=? 2147483648) ("nb" ::= V "nb" - 4294967296)) ;;
+      ("$a" ::= V "st" + 16 ;;
+       ASSERT (V "st$b" <=? V "st" + 16 &&? V "st" + 16 + 4 <=? V "st$e") ;;
+       "bb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+      "$v" ::= BV.bor 32 (V "bb") (BV.shl 32 (V "c") (V "nb")) ;;
+      "$a" ::= V "st" + 16 ;;
+      ASSERT (V "st$b" <=? V "st" + 16 &&? V "st" + 16 + 4 <=? V "st$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+      "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+      SKIP) (
+      "$v" ::= 1 ;;
+      "$a" ::= V "st" + 24 ;;
+      ASSERT (V "st$b" <=? V "st" + 24 &&? V "st" + 24 + 4 <=? V "st$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+      "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+      "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+      SKIP) ;;
+    (("$a" ::= V "st" + 20 ;;
+      ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+      "nb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+     WHEN (V "nb" >=? 2147483648) ("nb" ::= V "nb" - 4294967296)) ;;
+    ("$v" ::= V "nb" + 8 ;;
+     "$a" ::= V "st" + 20 ;;
+     ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+     "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+     "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+     "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+     "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+     SKIP) ;;
+    ("$a" ::= V "st" + 20 ;;
+     ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+     "nb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+    WHEN (V "nb" >=? 2147483648) ("nb" ::= V "nb" - 4294967296))
+
+def take_bitsBody : Cmd :=
+  ("$a" ::= V "st" + 16 ;;
+   ASSERT (V "st$b" <=? V "st" + 16 &&? V "st" + 16 + 4 <=? V "st$e") ;;
+   "bb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+  "r" ::= BV.cast 32 (BV.band 64 (V "bb") (BV.sub 64 (BV.shl 64 1 (V "k")) 1)) ;;
+  ("$a" ::= V "st" + 16 ;;
+   ASSERT (V "st$b" <=? V "st" + 16 &&? V "st" + 16 + 4 <=? V "st$e") ;;
+   "bb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+  ("$v" ::= BV.lshr 32 (V "bb") (V "k") ;;
+   "$a" ::= V "st" + 16 ;;
+   ASSERT (V "st$b" <=? V "st" + 16 &&? V "st" + 16 + 4 <=? V "st$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+   "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+   SKIP) ;;
+  (("$a" ::= V "st" + 20 ;;
+    ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+    "nb" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+   WHEN (V "nb" >=? 2147483648) ("nb" ::= V "nb" - 4294967296)) ;;
+  ("$v" ::= V "nb" - V "k" ;;
+   "$a" ::= V "st" + 20 ;;
+   ASSERT (V "st$b" <=? V "st" + 20 &&? V "st" + 20 + 4 <=? V "st$e") ;;
+   "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+   "mem"⟦V "$a" + 1⟧ ::= BV.cast 8 (V "$v" / 256) ;;
+   "mem"⟦V "$a" + 2⟧ ::= BV.cast 8 (V "$v" / 65536) ;;
+   "mem"⟦V "$a" + 3⟧ ::= BV.cast 8 (V "$v" / 16777216) ;;
+   SKIP) ;;
+  G "ret_take_bits" ::= V "r" ;;
+  RET
+
+def need_bitsBody : Cmd :=
+  CALL "fill_bits" [V "st" + 0, V "st$b", V "st$e", V "k"] ;;
+  CALL "take_bits" [V "st" + 0, V "st$b", V "st$e", V "k"] ;;
+  G "ret_need_bits" ::= G "ret_take_bits" ;;
+  RET
+
+def bits_plusBody : Cmd :=
+  IF (V "k" !=? 0) (
+    CALL "need_bits" [V "st" + 0, V "st$b", V "st$e", V "k"] ;;
+    "x" ::= G "ret_need_bits") (
+    "x" ::= 0) ;;
+  G "ret_bits_plus" ::= BV.add 32 (V "b") (V "x") ;;
+  RET
+
+def next_symBody : Cmd :=
+  "first" ::= 0 ;;
+  "at" ::= 0 ;;
+  "l" ::= 1 ;;
+  "go" ::= 1 ;;
+  WHILE (V "go" ==? 1) (
+    CALL "need_bits" [V "st" + 0, V "st$b", V "st$e", 1] ;;
+    "at" ::= BV.add 32 (2 * V "at") (G "ret_need_bits") ;;
+    WHEN (V "at" >=? 2147483648) ("at" ::= V "at" - 4294967296) ;;
+    ("$a" ::= V "tr" + 0 ;;
+     "$v" ::= 32 ;;
+     ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+     "q" ::= V "$a" ;;
+     "q$b" ::= V "$a" ;;
+     "q$e" ::= V "$a" + V "$v") ;;
+    ("$a" ::= V "q" + 2 * V "l" ;;
+     ASSERT (V "q$b" <=? V "q" + 2 * V "l" &&? V "q" + 2 * V "l" + 2 <=? V "q$e") ;;
+     "c" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+    IF (V "at" <? V "c") (
+      "go" ::= 0) (
+      ("$a" ::= V "tr" + 0 ;;
+       "$v" ::= 32 ;;
+       ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+       "q" ::= V "$a" ;;
+       "q$b" ::= V "$a" ;;
+       "q$e" ::= V "$a" + V "$v") ;;
+      ("$a" ::= V "q" + 2 * V "l" ;;
+       ASSERT (V "q$b" <=? V "q" + 2 * V "l" &&? V "q" + 2 * V "l" + 2 <=? V "q$e") ;;
+       "c" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+      "first" ::= V "first" + V "c" ;;
+      ("$a" ::= V "tr" + 0 ;;
+       "$v" ::= 32 ;;
+       ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+       "q" ::= V "$a" ;;
+       "q$b" ::= V "$a" ;;
+       "q$e" ::= V "$a" + V "$v") ;;
+      ("$a" ::= V "q" + 2 * V "l" ;;
+       ASSERT (V "q$b" <=? V "q" + 2 * V "l" &&? V "q" + 2 * V "l" + 2 <=? V "q$e") ;;
+       "c" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+      "at" ::= V "at" - V "c" ;;
+      "l" ::= V "l" + 1)) ;;
+  ("$a" ::= V "tr" + 32 ;;
+   "$v" ::= 576 ;;
+   ASSERT (V "$v" >=? 0 &&? V "tr$b" <=? V "$a" &&? V "$a" + V "$v" <=? V "tr$e") ;;
+   "q" ::= V "$a" ;;
+   "q$b" ::= V "$a" ;;
+   "q$e" ::= V "$a" + V "$v") ;;
+  ("$a" ::= V "q" + 2 * (V "first" + V "at") ;;
+   ASSERT (V "q$b" <=? V "q" + 2 * (V "first" + V "at") &&? V "q" + 2 * (V "first" + V "at") + 2 <=? V "q$e") ;;
+   "c" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * 0)) ;;
+  G "ret_next_sym" ::= V "c" ;;
+  RET
+
+def read_codesBody : Cmd :=
+  "$sp" ::= G "stk_top" ;;
+  (CALL "alloca" [320] ;;
+   ("ln" ::= G "ret_alloca" + 0 ;;
+    "ln$b" ::= G "ret_alloca$b" ;;
+    "ln$e" ::= G "ret_alloca$e") ;;
+   CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 5, 257] ;;
+   "n_lit" ::= G "ret_bits_plus" ;;
+   CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 5, 1] ;;
+   "n_far" ::= G "ret_bits_plus" ;;
+   CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 4, 4] ;;
+   "n_len" ::= G "ret_bits_plus" ;;
+   WHEN (V "n_lit" >? 286 ||? V "n_far" >? 30) (
+     G "ret_read_codes" ::= -3 ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? 19) (
+     ("$v" ::= 0 ;;
+      "$a" ::= V "ln" + V "i" ;;
+      ASSERT (V "ln$b" <=? V "ln" + V "i" &&? V "ln" + V "i" + 1 <=? V "ln$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      SKIP) ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   "i" ::= 0 ;;
+   WHILE (V "i" <? V "n_len") (
+     CALL "need_bits" [V "st" + 0, V "st$b", V "st$e", 3] ;;
+     "cl" ::= G "ret_need_bits" ;;
+     ("$a" ::= G "g_order" + V "i" ;;
+      ASSERT (G "g_order$b" <=? G "g_order" + V "i" &&? G "g_order" + V "i" + 1 <=? G "g_order$e") ;;
+      "k" ::= A "mem" (V "$a") + 256 * 0) ;;
+     ("$v" ::= V "cl" ;;
+      "$a" ::= V "ln" + V "k" ;;
+      ASSERT (V "ln$b" <=? V "ln" + V "k" &&? V "ln" + V "k" + 1 <=? V "ln$e") ;;
+      "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+      SKIP) ;;
+     "i" ::= BV.add 32 (V "i") 1) ;;
+   CALL "make_code" [V "a" + 0, V "a$b", V "a$e", V "ln" + 0, V "ln$b", V "ln$e", 19] ;;
+   "r" ::= G "ret_make_code" ;;
+   WHEN (V "r" !=? 0) (
+     G "ret_read_codes" ::= V "r" ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   (("$a" ::= V "a" + 608 ;;
+     ASSERT (V "a$b" <=? V "a" + 608 &&? V "a" + 608 + 4 <=? V "a$e") ;;
+     "t" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+    WHEN (V "t" >=? 2147483648) ("t" ::= V "t" - 4294967296)) ;;
+   WHEN (V "t" ==? -1) (
+     G "ret_read_codes" ::= -3 ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   "m" ::= 0 ;;
+   WHILE (V "m" <? BV.add 32 (V "n_lit") (V "n_far")) (
+     CALL "next_sym" [V "st" + 0, V "st$b", V "st$e", V "a" + 0, V "a$b", V "a$e"] ;;
+     "s" ::= G "ret_next_sym" ;;
+     (("$a" ::= V "a" + 608 ;;
+       ASSERT (V "a$b" <=? V "a" + 608 &&? V "a" + 608 + 4 <=? V "a$e") ;;
+       "t" ::= A "mem" (V "$a") + 256 * (A "mem" (V "$a" + 1) + 256 * (A "mem" (V "$a" + 1 + 1) + 256 * (A "mem" (V "$a" + 1 + 1 + 1) + 256 * 0)))) ;;
+      WHEN (V "t" >=? 2147483648) ("t" ::= V "t" - 4294967296)) ;;
+     WHEN (V "t" <? V "s") (
+       G "ret_read_codes" ::= -3 ;;
+       G "stk_top" ::= V "$sp" ;;
+       RET) ;;
+     IF (V "s" ==? 16) (
+       WHEN (V "m" ==? 0) (
+         G "ret_read_codes" ::= -3 ;;
+         G "stk_top" ::= V "$sp" ;;
+         RET) ;;
+       ("$a" ::= V "ln" + BV.sub 32 (V "m") 1 ;;
+        ASSERT (V "ln$b" <=? V "ln" + BV.sub 32 (V "m") 1 &&? V "ln" + BV.sub 32 (V "m") 1 + 1 <=? V "ln$e") ;;
+        "s" ::= A "mem" (V "$a") + 256 * 0) ;;
+       CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 2, 3] ;;
+       "rep" ::= G "ret_bits_plus") (
+       IF (V "s" ==? 17) (
+         "s" ::= 0 ;;
+         CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 3, 3] ;;
+         "rep" ::= G "ret_bits_plus") (
+         IF (V "s" ==? 18) (
+           "s" ::= 0 ;;
+           CALL "bits_plus" [V "st" + 0, V "st$b", V "st$e", 7, 11] ;;
+           "rep" ::= G "ret_bits_plus") (
+           "rep" ::= 1))) ;;
+     WHEN (BV.sub 32 (BV.add 32 (V "n_lit") (V "n_far")) (V "m") <? V "rep") (
+       G "ret_read_codes" ::= -3 ;;
+       G "stk_top" ::= V "$sp" ;;
+       RET) ;;
+     WHILE (V "rep" !=? 0) (
+       "rep" ::= BV.sub 32 (V "rep") 1 ;;
+       ("$v" ::= V "s" ;;
+        "$a" ::= V "ln" + V "m" ;;
+        ASSERT (V "ln$b" <=? V "ln" + V "m" &&? V "ln" + V "m" + 1 <=? V "ln$e") ;;
+        "mem"⟦V "$a" + 0⟧ ::= BV.cast 8 (V "$v" / 1) ;;
+        SKIP) ;;
+       "m" ::= BV.add 32 (V "m") 1) ;;
+     "rep" ::= BV.sub 32 (V "rep") 1) ;;
+   ("$a" ::= V "ln" + 256 ;;
+    ASSERT (V "ln$b" <=? V "ln" + 256 &&? V "ln" + 256 + 1 <=? V "ln$e") ;;
+    "c" ::= A "mem" (V "$a") + 256 * 0) ;;
+   WHEN (V "c" ==? 0) (
+     G "ret_read_codes" ::= -3 ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   CALL "make_code" [V "a" + 0, V "a$b", V "a$e", V "ln" + 0, V "ln$b", V "ln$e", V "n_lit"] ;;
+   "r" ::= G "ret_make_code" ;;
+   WHEN (V "r" !=? 0) (
+     G "ret_read_codes" ::= V "r" ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   ("lp" ::= V "ln" + V "n_lit" ;;
+    "lp$b" ::= V "ln$b" ;;
+    "lp$e" ::= V "ln$e") ;;
+   CALL "make_code" [V "b" + 0, V "b$b", V "b$e", V "lp" + 0, V "lp$b", V "lp$e", V "n_far"] ;;
+   "r" ::= G "ret_make_code" ;;
+   WHEN (V "r" !=? 0) (
+     G "ret_read_codes" ::= V "r" ;;
+     G "stk_top" ::= V "$sp" ;;
+     RET) ;;
+   G "ret_read_codes" ::= 0 ;;
+   G "stk_top" ::= V "$sp" ;;
+   RET) ;;
+  G "stk_top" ::= V "$sp"
+
+/-- `read_codes` of the library code over a zeroed reader state on the input
+(the bits after a block's type), into the state's own two tables. -/
+def program : Program where
+  ints := [("mem_cap" : GVar), ("heap_top" : GVar), ("stk_cap" : GVar), ("stk_top" : GVar), ("ret_malloc" : GVar), ("ret_malloc$b" : GVar), ("ret_malloc$e" : GVar), ("ret_alloca" : GVar), ("ret_alloca$b" : GVar), ("ret_alloca$e" : GVar), ("ret_galloc" : GVar), ("ret_galloc$b" : GVar), ("ret_galloc$e" : GVar), ("ret_calloc" : GVar), ("ret_calloc$b" : GVar), ("ret_calloc$e" : GVar), ("ret_realloc" : GVar), ("ret_realloc$b" : GVar), ("ret_realloc$e" : GVar), ("ret_memcpy" : GVar), ("ret_memcpy$b" : GVar), ("ret_memcpy$e" : GVar), ("ret_memmove" : GVar), ("ret_memmove$b" : GVar), ("ret_memmove$e" : GVar), ("ret_memset" : GVar), ("ret_memset$b" : GVar), ("ret_memset$e" : GVar), ("ret_memchr" : GVar), ("ret_memchr$b" : GVar), ("ret_memchr$e" : GVar), ("ret_memcmp" : GVar), ("ret_strlen" : GVar), ("$n" : GVar), ("$in" : GVar), ("$in$b" : GVar), ("$in$e" : GVar), ("ret_get_u16" : GVar), ("ret_make_code" : GVar), ("ret_take_bits" : GVar), ("ret_need_bits" : GVar), ("ret_bits_plus" : GVar), ("ret_next_sym" : GVar), ("g_order" : GVar), ("g_order$b" : GVar), ("g_order$e" : GVar), ("g_len_extra" : GVar), ("g_len_extra$b" : GVar), ("g_len_extra$e" : GVar), ("g_len_base" : GVar), ("g_len_base$b" : GVar), ("g_len_base$e" : GVar), ("g_far_extra" : GVar), ("g_far_extra$b" : GVar), ("g_far_extra$e" : GVar), ("g_far_base" : GVar), ("g_far_base$b" : GVar), ("g_far_base$e" : GVar), ("ret_read_codes" : GVar), ("h_r" : GVar), ("h_st" : GVar), ("h_st$b" : GVar), ("h_st$e" : GVar)]
+  arrays := [("mem", G "mem_cap" + G "stk_cap"), ("mbase", G "mem_cap" + G "stk_cap"), ("mend", G "mem_cap" + G "stk_cap")]
+  procs := [
+    (("malloc", proc ["sz"] ["$a", "$v"] mallocBody) : PName × Proc),
+    (("alloca", proc ["sz"] ["$a", "$v"] allocaBody) : PName × Proc),
+    (("galloc", proc ["sz"] ["i", "$a", "$v"] gallocBody) : PName × Proc),
+    (("calloc", proc ["n", "m"] ["sz", "i", "$a", "$v"] callocBody) : PName × Proc),
+    (("free", proc ["p", "p$b", "p$e"] ["$a", "$v"] freeBody) : PName × Proc),
+    (("realloc", proc ["p", "p$b", "p$e", "sz"] ["i", "k", "$a", "$v"] reallocBody) : PName × Proc),
+    (("memcpy", proc ["d", "d$b", "d$e", "s", "s$b", "s$e", "n"] ["i", "$a", "$v"] memcpyBody) : PName × Proc),
+    (("memmove", proc ["d", "d$b", "d$e", "s", "s$b", "s$e", "n"] ["i", "$a", "$v"] memmoveBody) : PName × Proc),
+    (("memset", proc ["d", "d$b", "d$e", "c", "n"] ["i", "$a", "$v"] memsetBody) : PName × Proc),
+    (("memcmp", proc ["a", "a$b", "a$e", "b", "b$b", "b$e", "n"] ["i", "r", "$a", "$v"] memcmpBody) : PName × Proc),
+    (("strlen", proc ["s", "s$b", "s$e"] ["i", "c", "$a", "$v"] strlenBody) : PName × Proc),
+    (("memchr", proc ["s", "s$b", "s$e", "c", "n"] ["i", "x", "go", "$a", "$v"] memchrBody) : PName × Proc),
+    (("main", proc [] ["e", "e$b", "e$e", "$a", "$v"] mainBody) : PName × Proc),
+    (("get_u16", proc ["p", "p$b", "p$e"] ["lo", "hi", "$a", "$v"] get_u16Body) : PName × Proc),
+    (("set_static_codes", proc ["a", "a$b", "a$e", "b", "b$b", "b$e"] ["i", "q", "q$b", "q$e", "$a", "$v"] set_static_codesBody) : PName × Proc),
+    (("make_code", proc ["tr", "tr$b", "tr$e", "ln", "ln$b", "ln$e", "k"] [("q" : Var), ("q$b" : Var), ("q$e" : Var), ("first" : Var), ("first$b" : Var), ("first$e" : Var), ("i" : Var), ("c" : Var), ("x" : Var), ("room" : Var), ("ncodes" : Var), ("used" : Var), ("o" : Var), ("t" : Var), ("$a" : Var), ("$v" : Var), ("$sp" : Var)] make_codeBody) : PName × Proc),
+    (("fill_bits", proc ["st", "st$b", "st$e", "k"] ["s", "s$b", "s$e", "se", "se$b", "se$e", "s1", "s1$b", "s1$e", "nb", "c", "bb", "$a", "$v"] fill_bitsBody) : PName × Proc),
+    (("take_bits", proc ["st", "st$b", "st$e", "k"] ["bb", "r", "nb", "$a", "$v"] take_bitsBody) : PName × Proc),
+    (("need_bits", proc ["st", "st$b", "st$e", "k"] ["$a", "$v"] need_bitsBody) : PName × Proc),
+    (("bits_plus", proc ["st", "st$b", "st$e", "k", "b"] ["x", "$a", "$v"] bits_plusBody) : PName × Proc),
+    (("next_sym", proc ["st", "st$b", "st$e", "tr", "tr$b", "tr$e"] ["q", "q$b", "q$e", "first", "at", "l", "go", "c", "$a", "$v"] next_symBody) : PName × Proc),
+    (("read_codes", proc ["st", "st$b", "st$e", "a", "a$b", "a$e", "b", "b$b", "b$e"] [("ln" : Var), ("ln$b" : Var), ("ln$e" : Var), ("lp" : Var), ("lp$b" : Var), ("lp$e" : Var), ("n_lit" : Var), ("n_far" : Var), ("n_len" : Var), ("i" : Var), ("cl" : Var), ("k" : Var), ("r" : Var), ("t" : Var), ("m" : Var), ("s" : Var), ("rep" : Var), ("c" : Var), ("$a" : Var), ("$v" : Var), ("$sp" : Var)] read_codesBody) : PName × Proc)]
+  main := "main"
+
+/-! ## Specification -/
+
+/-- What the harness assumes of the entry state: the input (`$n` bytes from
+address 1) fits, with `4096` cells to spare for the heap before
+`mem_cap`; the heap and the stack (`stk_cap` cells beyond `mem_cap`) are at
+most `2^48` cells; memory holds bytes; no cell carries pointer bounds. -/
+def memPre : Assn := fun σ =>
+  0 ≤ σ.gv "$n" ∧ 2 + σ.gv "$n" ≤ σ.gv "mem_cap" ∧
+    σ.gv "mem_cap" ≤ 2 ^ 48 ∧ 0 ≤ σ.gv "stk_cap" ∧ σ.gv "stk_cap" ≤ 2 ^ 48 ∧
+    (∀ x ∈ σ.arr "mem", 0 ≤ x ∧ x < 256) ∧
+    (∀ x ∈ σ.arr "mbase", x = 0) ∧ (∀ x ∈ σ.arr "mend", x = 0) ∧
+    1 + σ.gv "$n" + 4096 ≤ σ.gv "mem_cap"
+
+/-- Memory safety: no run faults from an entry state `memPre` admits. -/
+def spec : Spec where
+  pre := memPre
+  post := fun _ _ => True
+
+end LHL.Bench.Memsafe.T075

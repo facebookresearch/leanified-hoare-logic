@@ -1,0 +1,6 @@
+{
+  "arm": "conc-opsem",
+  "scope": "LHLConc.Scope.Opsem",
+  "ok_statement": "LHL.Conc.CHolds {spec} {program}",
+  "proof_forbidden_constants": []
+}

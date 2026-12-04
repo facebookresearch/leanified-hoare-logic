@@ -1,0 +1,424 @@
+LHL: third-party notices
+
+LHL is licensed under the Apache License, Version 2.0 (LICENSE).  The
+benchmark families under LHL/Bench/ contain Lean translations of
+third-party programs; no third-party source file is shipped.  This file
+lists, per family, the upstream sources, their licences (SPDX ids; texts in
+LICENSE and LICENSES/) and their copyright notices.  Each generated module
+names its source's licence in an `SPDX-License-Identifier` line.
+
+---- BEGIN svd ----
+
+svd: SV-COMP programs (LHL/Bench/Svd/)
+
+The 100 program modules under LHL/Bench/Svd/ are Lean translations of
+C programs from sv-benchmarks, the SV-COMP benchmark collection:
+  https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks
+  commit 07b00127ac57f773f9de6eee95821b6947948dbe
+Each module's header carries the SPDX identifier of its source's
+licence.  The licence texts are in LICENSE (Apache-2.0) and
+LICENSES/<SPDX id>.txt.  Per source directory:
+
+c/array-cav19: 2 programs, Apache-2.0 (c/array-cav19/LICENSE)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-examples: 10 programs, Apache-2.0 (c/array-examples/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-industry-pattern: 4 programs, Apache-2.0 (c/array-industry-pattern/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-programs: 7 programs, Apache-2.0 (c/array-programs/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/bitvector: 10 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2012-2021 The SV-Benchmarks Community
+  Copyright 2012 FBK-ES <https://es.fbk.eu/>
+
+c/bitvector-regression: 1 program, Apache-2.0 (c/bitvector-regression/LICENSE.txt)
+  Copyright 2007-2013  Dirk Beyer
+
+c/eca-rers2012: 5 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2014-2020 The SV-Benchmarks Community
+  Copyright 2012 The RERS Challenge <https://www.rers-challenge.org>
+
+c/eca-rers2018: 1 program, Apache-2.0 (c/eca-rers2018/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/infeasible-control-flow: 10 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2025 Wang Zhen <wz@nudt.edu.cn>
+
+c/loop-acceleration: 9 programs, BSD-2-Clause (c/loop-acceleration/LICENSE)
+  Copyright 2014, Matt Lewis
+
+c/loop-crafted: 3 programs, Apache-2.0 (c/loop-crafted/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-invariants: 1 program, Apache-2.0 (SPDX header of each file)
+  Copyright 2019 Dirk Beyer and Matthias Dangl
+
+c/loop-invgen: 1 program, Apache-2.0 (c/loop-invgen/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-lit: 1 program, Apache-2.0 (c/loop-lit/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-new: 1 program, Apache-2.0 (c/loop-new/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-simple: 1 program, Apache-2.0 (SPDX header of each file)
+  Copyright 2019 Philipp Berger, RWTH Aachen University
+
+c/loops-crafted-1: 6 programs, Apache-2.0 (c/loops-crafted-1/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/recursive: 9 programs, BSD-2-Clause (c/recursive/LICENSE.txt)
+  Copyright 2013, University of Freiburg
+
+c/recursive-simple: 10 programs, Apache-2.0 (c/recursive-simple/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/unsignedintegeroverflow-sas23: 3 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2023 Jérôme Boillot <jerome.boillot@ens.fr>
+
+c/xcsp: 5 programs, MIT (SPDX header of each file)
+  Copyright 2016 Gilles Audemard
+  Copyright 2020 Dirk Beyer <https://www.sosy-lab.org>
+  Copyright 2020 The SV-Benchmarks Community
+
+---- END svd ----
+
+---- BEGIN clib ----
+
+clib: C library functions (LHL/Bench/Clib/)
+
+Each LHL/Bench/Clib/<Lib>/Code.lean transcribes C functions of one library
+into LHL procedures; its header carries the SPDX expression of the files it
+transcribes.  Everything else under LHL/Bench/Clib/ (contracts, the memory
+model, well-formedness proofs) was written for the benchmark (Apache-2.0).
+Upstreams, versions and the exact files (git blob ids): docs/PROVENANCE.md
+(clib).  Per library, the tasks, the
+licence and the copyright notices of the transcribed files:
+
+lwIP (10 tasks), BSD-3-Clause
+  https://github.com/lwip-tcpip/lwip, commit d08f4773edd0182b7910fc8f046eed82ffcd67c9
+  Copyright (c) 2001-2004 Swedish Institute of Computer Science.
+  Copyright (c) 2010 Inico Technologies Ltd.
+
+heatshrink (40 tasks), ISC
+  https://github.com/atomicobject/heatshrink, 0.4.1 (7d419e1fa4830d0b919b9b6a91fe2fb786cf3280)
+  Copyright (c) 2013-2015, Scott Vokes <vokes.s@gmail.com>
+
+LMDB midl.c (21 tasks), OLDAP-2.8
+  https://github.com/LMDB/lmdb, commit 253ba5219172531b719bc14fee6b4aa1a2a5c4a5
+  Copyright 2000-2026 The OpenLDAP Foundation.
+  Portions Copyright 2001-2026 Howard Chu, Symas Corp.
+
+libsodium codecs (15 tasks), ISC
+  https://github.com/jedisct1/libsodium, commit 60b751cd14418fae2d17e6f1003e43622b3e5a25
+  Copyright (c) 2013-2026 Frank Denis <j at pureftpd dot org>
+
+tinf (20 tasks), Zlib
+  https://github.com/jibsen/tinf, 1.2.1 (57ffa1f1d5e3dde19011b2127bd26d01689b694b)
+  Copyright (c) 2003-2019 Joergen Ibsen
+
+zlib (69 tasks), Zlib
+  https://zlib.net, 1.3.1
+  Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
+
+BitArray (2 tasks), CC0-1.0
+  https://github.com/noporpoise/BitArray, 2.0
+  Isaac Turner; public domain dedication.
+
+Contiki (1 task), BSD-3-Clause
+  https://github.com/contiki-os/contiki, 3.x
+  Copyright (c) 2001-2003, Adam Dunkels.
+
+elftoolchain libdwarf (1 task), BSD-2-Clause
+  https://github.com/freebsd/freebsd-src, contrib/elftoolchain (r3286)
+  Copyright (c) 2007 John Birrell (jb@freebsd.org)
+  Copyright (c) 2010 Kai Wang
+
+FreeBSD libc and compiler-rt (19 tasks), BSD-2-Clause, BSD-3-Clause, ISC,
+MIT, Apache-2.0 WITH LLVM-exception (per file)
+  https://github.com/freebsd/freebsd-src, main (16.0-CURRENT)
+  Copyright (c) 1982, 1988, 1989, 1990, 1991, 1993 The Regents of the
+    University of California.
+  (c) UNIX System Laboratories, Inc.
+  Copyright (c) 2000 The NetBSD Foundation, Inc.
+  Copyright (c) 2002 Todd C. Miller <Todd.Miller@courtesan.com>
+  Copyright (c) 2005 David Schultz <das@FreeBSD.ORG>
+  Copyright (c) 2005-2014 Rich Felker, et al.
+  Copyright (c) 2014 Colin Percival
+  Copyright (c) 2014 Google Inc.
+  Copyright (c) 2014 Spectra Logic Corporation
+  compiler-rt: part of the LLVM Project, under the Apache License v2.0
+    with LLVM Exceptions.
+
+google-authenticator-libpam (1 task), Apache-2.0
+  https://github.com/google/google-authenticator-libpam, 1.11
+  Copyright 2010 Google Inc.
+
+kent (3 tasks), MIT
+  https://github.com/ucscGenomeBrowser/kent, v505 (src/lib/rle.c)
+  This file is copyright 2002 Jim Kent, but license is hereby granted
+  for all use - public, private or commercial.
+
+libdivsufsort (2 tasks), MIT
+  https://github.com/y-256/libdivsufsort, 2.0.1
+  Copyright (c) 2003-2008 Yuta Mori All Rights Reserved.
+
+libuv (2 tasks), ISC
+  https://github.com/libuv/libuv, 1.53.0
+  Copyright libuv contributors. All rights reserved.
+
+LwJSON (6 tasks), MIT
+  https://github.com/MaJerle/lwjson, commit 98a91d7940d3f6fad2a2e930083285d702cd570a
+  Copyright (c) 2026 Tilen MAJERLE
+
+Apache Mynewt Core (5 tasks), Apache-2.0
+  https://github.com/apache/mynewt-core, 1.15.0
+  Its NOTICE file reads:
+    Apache Mynewt
+    Copyright 2015-2026 The Apache Software Foundation
+
+    This product includes software developed at
+    The Apache Software Foundation (http://www.apache.org/).
+
+    Portions of this software were developed at
+    Runtime Inc, copyright 2015.
+
+natsort (6 tasks), Zlib
+  https://github.com/sourcefrog/natsort
+  Copyright (C) 2000, 2004 by Martin Pool <mbp sourcefrog net>
+
+Opus (2 tasks), BSD-2-Clause (the transcribed files' header text)
+  https://github.com/xiph/opus, 1.4
+  Copyright (c) 2001-2011 Timothy B. Terriberry
+  Copyright (c) 2002-2008 Jean-Marc Valin
+  Copyright (c) 2007-2008 CSIRO
+  Copyright (c) 2007-2009 Xiph.Org Foundation
+
+PDCLib (6 tasks), CC0-1.0
+  https://github.com/DevSolar/pdclib, 0.6
+  Public Domain C Library; public domain dedication.
+
+picolibc (6 tasks), BSD-3-Clause, MIT, LicenseRef-Cygnus-1994 (per file)
+  https://github.com/picolibc/picolibc, commit 050c4f6cba6786fde99a2cc1367b658ea4fac89f
+  Copyright (c) 1989 The Regents of the University of California.
+  Copyright (c) 1994 Cygnus Support.
+  Copyright (c) 2005-2014 Rich Felker, et al.
+  Copyright (c) 2014 Corinna Vinschen <corinna@vinschen.de>
+  Copyright (c) 2018 Arm Ltd.
+
+px-fwlib (2 tasks), MIT
+  https://github.com/piconomix/px-fwlib, 0.10.0
+  Copyright (c) 2006-2020 Pieter Conradie <https://piconomix.com>
+
+ReadStat CKHashTable (1 task), MIT
+  https://github.com/WizardMac/ReadStat (as vendored by pyreadstat 1.3.7)
+  Copyright 2010-2020 Evan Miller
+
+RHash (1 task), 0BSD
+  https://github.com/rhash/RHash, 1.4.6
+  Copyright (c) 2005, 2008, Aleksey Kravchenko <rhash.admin@gmail.com>
+
+skeeto/scratch (2 tasks), Unlicense
+  https://github.com/skeeto/scratch
+  Released into the public domain.
+
+sqlean (1 task), MIT
+  https://github.com/nalgeon/sqlean, commit 3db92f8acd1e92ac25244498f29476db8ae08f13
+  Copyright (c) 2021+ Anton Zhiyanov <https://github.com/nalgeon/sqlean>
+
+swenson/sort (3 tasks), MIT
+  https://github.com/swenson/sort
+  Copyright (c) 2010-2024 Christopher Swenson.
+  Copyright (c) 2012 Google Inc. All Rights Reserved.
+  Copyright (c) 2012 Vojtech Fried.
+
+toybox (3 tasks), 0BSD
+  https://github.com/landley/toybox, 0.8.15
+  Copyright 2006 Rob Landley <rob@landley.net>
+
+WebAssembly Micro Runtime (1 task), Apache-2.0 WITH LLVM-exception
+  https://github.com/bytecodealliance/wasm-micro-runtime, 2.4.3
+  Copyright (C) 2019 Intel Corporation.  All rights reserved.
+  Copyright (C) 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+---- END clib ----
+
+---- BEGIN memsafe ----
+
+memsafe: C library functions and test harnesses (LHL/Bench/Memsafe/)
+
+Each module translates C functions of one library and a test harness
+written for the benchmark; its header carries the SPDX expression of the
+library's licence (and Apache-2.0, this repository's).  The harnesses
+are Apache-2.0.  Upstreams and releases: docs/PROVENANCE.md (memsafe).
+Per library, the tasks, the licence and the copyright notice:
+
+boringssl (18 tasks), Apache-2.0
+  https://github.com/google/boringssl, 603b54d3d338efde4b84ece7be9aa410e44b1417
+  Copyright The BoringSSL Authors
+
+brotli (4 tasks), MIT
+  https://github.com/google/brotli, 86ee1f65f62d6272345dee751d49e7d1f01c2b11
+  Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors
+
+bzip2 (5 tasks), bzip2-1.0.6
+  https://sourceware.org/git/bzip2.git, bzip2-1.0.6, bzip2-1.0.8
+  Copyright (C) 1996-2019 Julian R Seward
+
+capstone (40 tasks), BSD-3-Clause AND NCSA
+  https://github.com/capstone-engine/capstone, 5.0.7
+  Copyright (c) 2013, COSEINC
+
+cares (2 tasks), MIT
+  https://github.com/c-ares/c-ares, v1.34.6
+  Copyright (c) 1998 Massachusetts Institute of Technology; Copyright (c) the c-ares project and its contributors
+
+cjson (5 tasks), MIT
+  https://github.com/DaveGamble/cJSON, v1.7.18, v1.7.19
+  Copyright (c) 2009-2017 Dave Gamble and cJSON contributors
+
+cmp (8 tasks), MIT
+  https://github.com/camgunz/cmp, e564b7a06bd39e7ab2f19f9a616a3d268638a88d
+  Copyright (c) 2020 Charles Gunyon
+
+curl (2 tasks), curl
+  https://github.com/curl/curl, curl-7_65_0, curl-8_21_0
+  Copyright (c) 1996 - 2026, Daniel Stenberg, and many contributors
+
+flatcc (5 tasks), Apache-2.0
+  https://github.com/dvidelabs/flatcc, 12bf199565bd260619604bb8a21641446ce4bb36
+  Copyright 2015 Mikkel F. Jorgensen, dvide.com
+
+heatshrink (6 tasks), ISC
+  https://github.com/atomicobject/heatshrink, 7d419e1fa4830d0b919b9b6a91fe2fb786cf3280
+  Copyright (c) 2013-2015, Scott Vokes
+
+inih (6 tasks), BSD-3-Clause
+  https://github.com/benhoyt/inih, 2bbdec4a366c8c39746ee0982e7ca0febbb044b6
+  Copyright (c) 2009, Ben Hoyt
+
+jansson (7 tasks), MIT
+  https://github.com/akheron/jansson, 851a2145e3256f2e67e5dfe24b0e456bf198b741
+  Copyright (c) 2009-2024 Petri Lehtinen
+
+jsmn (5 tasks), MIT
+  https://github.com/zserge/jsmn, 25647e692c7906b96ffd2b05ca54c097948e879c
+  Copyright (c) 2010 Serge A. Zaitsev
+
+libb64 (5 tasks), LicenseRef-libb64-public-domain
+  https://github.com/libb64/libb64, d86057c7382913ffc4ce82a9e71cec639267d130
+  public-domain dedication (repository LICENSE.md)
+
+libbsd (11 tasks), BSD-3-Clause AND BSD-2-Clause AND ISC
+  https://gitlab.freedesktop.org/libbsd/libbsd.git, 8f59221c4f0383153a7c7b499fbd1344cd9ad0f1
+  Copyright (c) 2004-2006, 2008-2021 Guillem Jover, and others
+
+libdeflate (5 tasks), MIT
+  https://github.com/ebiggers/libdeflate, 92e6a0db9fa848d742f9eb286c92afc60f2c3dda
+  Copyright 2016 Eric Biggers; Copyright 2024 Google LLC
+
+libdisplayinfo (31 tasks), MIT
+  https://gitlab.freedesktop.org/emersion/libdisplay-info.git, 0.2.0
+  Copyright (c) 2022 The libdisplay-info Contributors
+
+libpcap (14 tasks), BSD-3-Clause
+  https://github.com/the-tcpdump-group/libpcap, libpcap-1.10.6, libpcap-1.8.1
+  Copyright (c) 1988-1997 The Regents of the University of California
+
+libpng (49 tasks), Libpng-2.0
+  https://github.com/pnggroup/libpng, v1.6.58
+  Copyright (c) 1995-2026 The PNG Reference Library Authors
+
+libslirp (20 tasks), BSD-3-Clause AND MIT
+  https://gitlab.freedesktop.org/slirp/libslirp.git, v4.9.1
+  Copyright (c) 1995, 1996 Danny Gasparovski, and others
+
+libsodium (10 tasks), ISC
+  https://github.com/jedisct1/libsodium, 60b751cd14418fae2d17e6f1003e43622b3e5a25
+  Copyright (c) 2013-2026 Frank Denis
+
+libuv (3 tasks), MIT
+  https://github.com/libuv/libuv, 418f07200b3f2ebddd92311f90956ac11bb22e80
+  Copyright (c) 2015-present libuv project contributors
+
+lmdb (6 tasks), OLDAP-2.8
+  https://github.com/LMDB/lmdb, 253ba5219172531b719bc14fee6b4aa1a2a5c4a5
+  Copyright 2011-2021 Howard Chu, Symas Corp.
+
+lua (6 tasks), MIT
+  https://github.com/lua/lua, 8cb93bada561977eb370819e39d7d644e5fd0a3f
+  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+
+lwip (9 tasks), BSD-3-Clause
+  https://github.com/lwip-tcpip/lwip, d08f4773edd0182b7910fc8f046eed82ffcd67c9
+  Copyright (c) 2001, 2002 Swedish Institute of Computer Science
+
+lz4 (4 tasks), BSD-2-Clause
+  https://github.com/lz4/lz4, v1.9.4
+  Copyright (c) 2011-2020, Yann Collet
+
+md4c (18 tasks), MIT
+  https://github.com/mity/md4c, 481fbfbdf72daab2912380d62bb5f2187d438408
+  Copyright (c) 2016-2024 Martin Mitas
+
+musl (10 tasks), MIT
+  https://git.musl-libc.org/git/musl, b1efda5b91735e33635376ca11c9b497a1c66e39
+  Copyright (c) 2005-2020 Rich Felker, et al.
+
+nanopb (4 tasks), Zlib
+  https://github.com/nanopb/nanopb, 5cfa739e2ed1dd5cbd64c65c73723c93832084c8
+  Copyright (c) 2011 Petteri Aimonen
+
+nghttp2 (3 tasks), MIT
+  https://github.com/nghttp2/nghttp2, 7e10fcf3c58e692902939bab8f898bdd9ec9cff7
+  Copyright (c) 2012, 2014, 2015, 2016 Tatsuhiro Tsujikawa
+
+oniguruma (4 tasks), BSD-2-Clause
+  https://github.com/kkos/oniguruma, f95747b462de672b6f8dbdeb478245ddf061ca53
+  Copyright (c) 2002-2021 K.Kosako
+
+pcre2 (4 tasks), BSD-3-Clause WITH PCRE2-exception
+  https://github.com/PCRE2Project/pcre2, 7ce956bb18ffeedb548f5f175b4fa49af8e18166
+  Copyright (c) 1997-2007 University of Cambridge (and later contributors)
+
+quickjs (3 tasks, an excerpt), MIT
+  https://github.com/bellard/quickjs, 84e723f1ace5e3823cef8149dd0f890fe74b77ce
+  Copyright (c) 2017-2021 Fabrice Bellard, Charlie Gordon
+
+sqlite (9 tasks), blessing
+  https://github.com/sqlite/sqlite, 43a48f77585a88940c727f33682151418f544059
+  public domain
+
+tinf (9 tasks), Zlib
+  https://github.com/jibsen/tinf, 57ffa1f1d5e3dde19011b2127bd26d01689b694b
+  Copyright (c) 2003-2019 Joergen Ibsen
+
+tinycbor (9 tasks), MIT
+  https://github.com/intel/tinycbor, 213155c8729b07dea836c5ac6e807a089486bf7b
+  Copyright (c) 2017 Intel Corporation
+
+utf8proc (5 tasks), MIT
+  https://github.com/JuliaStrings/utf8proc, f72a4023617e2d879f2ca93086fd02bc7e3149fe
+  Copyright (c) 2014-2021 Steven G. Johnson, Jiahao Chen, Peter Colberg, Tony Kelman, Scott P. Jones, and other contributors; Copyright (c) 2009 Public Software Group e. V., Berlin, Germany
+
+yyjson (16 tasks), MIT
+  https://github.com/ibireme/yyjson, 68d08a59faff64c598a84e6cc75e9df5699db44a
+  Copyright (c) 2020 YaoYuan
+
+---- END memsafe ----

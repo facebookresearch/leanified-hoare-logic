@@ -1,0 +1,12 @@
+{
+ "ok": false,
+ "errors": 1,
+ "messages": [
+  {
+   "severity": "error",
+   "pos": "17:69",
+   "kind": "Tactic.unsolvedGoals",
+   "data": "unsolved goals\ncase while1.inductive\nσ₀ : State\nhentry :\n  IsEntryState\n    { ints := [\"n\"], arrays := [],\n      procs :=\n        [(\"main\",\n            proc [] [\"x\", \"y\"]\n              (Cmd.lassign \"x\" (G \"n\") ;;\n                Cmd.lassign \"y\" (Expr.lit 0) ;;\n                  WHILE (V \"x\" >? Expr.lit 0)\n                    (Cmd.lassign \"x\" (Expr.intBinop IntBinOp.sub (V \"x\") (Expr.lit 1)) ;;\n                      Cmd.lassign \"y\" (Expr.intBinop IntBinOp.add (V \"y\") (Expr.lit 1)))))],\n      main := \"main\" }\n    σ₀\nhpre : 0 ≤ σ₀.glob.vars \"n\"\nσw1 : State\ninv1_2 : σw1.loc \"x\" + σw1.loc \"y\" = σ₀.glob.vars \"n\"\ninv1_3 : 0 ≤ σw1.loc \"x\"\nwframe1_glob : σw1.glob = σ₀.glob\nguard1 : 0 < σw1.loc \"x\"\n⊢ σw1.loc \"x\" - 1 + (σw1.loc \"y\" + 1) = σ₀.glob.vars \"n\"\n\ncase post\nσ₀ : State\nhentry :\n  IsEntryState\n    { ints := [\"n\"], arrays := [],\n      procs :=\n        [(\"main\",\n            proc [] [\"x\", \"y\"]\n              (Cmd.lassign \"x\" (G \"n\") ;;\n                Cmd.lassign \"y\" (Expr.lit 0) ;;\n                  WHILE (V \"x\" >? Expr.lit 0)\n                    (Cmd.lassign \"x\" (Expr.intBinop IntBinOp.sub (V \"x\") (Expr.lit 1)) ;;\n                      Cmd.lassign \"y\" (Expr.intBinop IntBinOp.add (V \"y\") (Expr.lit 1)))))],\n      main := \"main\" }\n    σ₀\nhpre : 0 ≤ σ₀.glob.vars \"n\"\nσw1 : State\ninv1_2 : σw1.loc \"x\" + σw1.loc \"y\" = σ₀.glob.vars \"n\"\ninv1_3 : 0 ≤ σw1.loc \"x\"\nwframe1_glob : σw1.glob = σ₀.glob\nguard1 : σw1.loc \"x\" ≤ 0\n⊢ σw1.loc \"y\" = σ₀.glob.vars \"n\"\n\ncase post\nσ₀ : State\nhentry :\n  IsEntryState\n    { ints := [\"n\"], arrays := [],\n      procs :=\n        [(\"main\",\n            proc [] [\"x\", \"y\"]\n              (Cmd.lassign \"x\" (G \"n\") ;;\n                Cmd.lassign \"y\" (Expr.lit 0) ;;\n                  WHILE (V \"x\" >? Expr.lit 0)\n                    (Cmd.lassign \"x\" (Expr.intBinop IntBinOp.sub (V \"x\") (Expr.lit 1)) ;;\n                      Cmd.lassign \"y\" (Expr.intBinop IntBinOp.add (V \"y\") (Expr.lit 1)))))],\n      main := \"main\" }\n    σ₀\nhpre : 0 ≤ σ₀.glob.vars \"n\"\nσw1 : State\ninv1_2 : σw1.loc \"x\" + σw1.loc \"y\" = σ₀.glob.vars \"n\"\ninv1_3 : 0 ≤ σw1.loc \"x\"\nwframe1_glob : σw1.glob = σ₀.glob\nguard1 : σw1.loc \"x\" ≤ 0\n⊢ σw1.loc \"x\" = 0"
+  }
+ ]
+}

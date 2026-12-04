@@ -1,0 +1,53 @@
+# LHL evaluation runner: Lean (via elan) at the repository's toolchain, the
+# library and its checker executables built, comparator built, bubblewrap,
+# Python 3 (stdlib only).  For systems other than Linux + bwrap; see
+# docs/RUNNING.md ("Container").
+#
+# Build from the repository root (needs network: elan, GitHub for comparator):
+#   podman build -f runner/Containerfile --build-arg LHL_LIBRARY_SHA=$(git rev-parse HEAD) -t lhl-runner .
+# Run (bwrap inside the container needs user namespaces and an unmasked /proc):
+#   podman run --rm --security-opt seccomp=unconfined --security-opt unmask=ALL \
+#     --memory 16g -e LHL_API_KEY -e LHL_API_BASE -e LHL_WIRE \
+#     -v "$PWD/runs:/home/lhl/lhl/runs" lhl-runner sweep --arms opsem --families textbook ...
+
+FROM docker.io/library/debian:bookworm-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      bubblewrap ca-certificates curl git python3 \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home lhl
+USER lhl
+WORKDIR /home/lhl
+ENV PATH=/home/lhl/.elan/bin:$PATH
+
+RUN curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+      | sh -s -- -y --default-toolchain none
+
+# The build context carries no .git (.containerignore): pass the commit, e.g.
+#   --build-arg LHL_LIBRARY_SHA=$(git rev-parse HEAD)
+ARG LHL_LIBRARY_SHA=unknown
+ENV LHL_LIBRARY_SHA=$LHL_LIBRARY_SHA
+COPY --chown=lhl:lhl . /home/lhl/lhl
+WORKDIR /home/lhl/lhl
+RUN elan toolchain install "$(cat lean-toolchain)"
+
+# The library and the two checker executables (PROTOCOL §3.1).
+ARG LHL_TARGETS="LHL lhl-elab lhl-check"
+RUN lake build $LHL_TARGETS
+
+# comparator + lean4export at the tag matching lean-toolchain (§10.3).
+RUN tools/build-comparator.sh /home/lhl/comparator
+
+ENV LHL_ROOT=/home/lhl/lhl \
+    LHL_COMPARATOR=/home/lhl/comparator \
+    LHL_MEMORY_CAP=none \
+    PYTHONPATH=/home/lhl/lhl/runner
+
+# Fail the build now, not the first sweep, if bwrap cannot work at all here
+# (it may still need the run-time options above).
+RUN bwrap --version
+
+ENTRYPOINT ["python3", "-m", "lhlrun"]
+CMD ["--help"]
