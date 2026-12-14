@@ -1,0 +1,29 @@
+name = "LHL"
+defaultTargets = ["LHL"]
+
+[[lean_lib]]
+name = "LHL"
+
+# Grading (docs/PROTOCOL.md §3): the elaboration driver and the checker.
+# Not part of the `LHL` library: they import `Lean`.
+[[lean_lib]]
+name = "LhlGrade"
+srcDir = "grade"
+
+[[lean_exe]]
+name = "lhl-elab"
+srcDir = "grade"
+root = "LhlElab"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "lhl-check"
+srcDir = "grade"
+root = "LhlCheck"
+
+# Concurrent programs (`concurrency/README.md`): the language, its
+# interleaving semantics, the rely-guarantee logic and its programs.
+# Not a default target: `lake build LHLConc`.
+[[lean_lib]]
+name = "LHLConc"
+srcDir = "concurrency"

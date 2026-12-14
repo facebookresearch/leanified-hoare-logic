@@ -1,0 +1,5 @@
+{
+  "arm": "opsem",
+  "scope": "LHL.Opsem.Scope",
+  "proof_forbidden_constants": []
+}

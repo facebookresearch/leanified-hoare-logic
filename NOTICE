@@ -1,0 +1,102 @@
+LHL: third-party notices
+
+LHL is licensed under the Apache License, Version 2.0 (LICENSE).  The
+benchmark families under LHL/Bench/ contain Lean translations of
+third-party programs; no third-party source file is shipped.  This file
+lists, per family, the upstream sources, their licences (SPDX ids; texts in
+LICENSE and LICENSES/) and their copyright notices.  Each generated module
+names its source's licence in an `SPDX-License-Identifier` line.
+
+---- BEGIN svd ----
+
+svd: SV-COMP programs (LHL/Bench/Svd/)
+
+The 100 program modules under LHL/Bench/Svd/ are Lean translations of
+C programs from sv-benchmarks, the SV-COMP benchmark collection:
+  https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks
+  commit 07b00127ac57f773f9de6eee95821b6947948dbe
+Each module's header carries the SPDX identifier of its source's
+licence.  The licence texts are in LICENSE (Apache-2.0) and
+LICENSES/<SPDX id>.txt.  Per source directory:
+
+c/array-cav19: 2 programs, Apache-2.0 (c/array-cav19/LICENSE)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-examples: 10 programs, Apache-2.0 (c/array-examples/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-industry-pattern: 4 programs, Apache-2.0 (c/array-industry-pattern/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/array-programs: 7 programs, Apache-2.0 (c/array-programs/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/bitvector: 10 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2012-2021 The SV-Benchmarks Community
+  Copyright 2012 FBK-ES <https://es.fbk.eu/>
+
+c/bitvector-regression: 1 program, Apache-2.0 (c/bitvector-regression/LICENSE.txt)
+  Copyright 2007-2013  Dirk Beyer
+
+c/eca-rers2012: 5 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2014-2020 The SV-Benchmarks Community
+  Copyright 2012 The RERS Challenge <https://www.rers-challenge.org>
+
+c/eca-rers2018: 1 program, Apache-2.0 (c/eca-rers2018/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/infeasible-control-flow: 10 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2025 Wang Zhen <wz@nudt.edu.cn>
+
+c/loop-acceleration: 9 programs, BSD-2-Clause (c/loop-acceleration/LICENSE)
+  Copyright 2014, Matt Lewis
+
+c/loop-crafted: 3 programs, Apache-2.0 (c/loop-crafted/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-invariants: 1 program, Apache-2.0 (SPDX header of each file)
+  Copyright 2019 Dirk Beyer and Matthias Dangl
+
+c/loop-invgen: 1 program, Apache-2.0 (c/loop-invgen/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-lit: 1 program, Apache-2.0 (c/loop-lit/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-new: 1 program, Apache-2.0 (c/loop-new/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/loop-simple: 1 program, Apache-2.0 (SPDX header of each file)
+  Copyright 2019 Philipp Berger, RWTH Aachen University
+
+c/loops-crafted-1: 6 programs, Apache-2.0 (c/loops-crafted-1/License.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/recursive: 9 programs, BSD-2-Clause (c/recursive/LICENSE.txt)
+  Copyright 2013, University of Freiburg
+
+c/recursive-simple: 10 programs, Apache-2.0 (c/recursive-simple/LICENSE.txt)
+  No copyright line upstream (.reuse/dep5: "Copyright: unknown");
+  the sv-benchmarks contributors.
+
+c/unsignedintegeroverflow-sas23: 3 programs, Apache-2.0 (SPDX header of each file)
+  Copyright 2023 Jérôme Boillot <jerome.boillot@ens.fr>
+
+c/xcsp: 5 programs, MIT (SPDX header of each file)
+  Copyright 2016 Gilles Audemard
+  Copyright 2020 Dirk Beyer <https://www.sosy-lab.org>
+  Copyright 2020 The SV-Benchmarks Community
+
+---- END svd ----
+
+

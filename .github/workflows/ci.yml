@@ -1,0 +1,60 @@
+# Core CI for LHL, in two jobs that run side by side:
+#   runner: the runner's Python tests without Lean (fast feedback; build-dependent tests skip),
+#           the reference index check, and the export with its scrub gate.
+#   lean:   the core Lean targets (LHL, lhl-elab, lhl-check, LHLConc), then the grader tests and
+#           the full runner suite with bwrap, so the tests that need the built checker run too.
+#           .lake is cached, so a warm run rebuilds only what changed.
+# Large benchmark targets (LHL.Bench.Svd, LHL.Bench.Memsafe) stay opt-in.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap ripgrep
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache .lake
+        uses: actions/cache@v4
+        with:
+          path: .lake
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}-${{ hashFiles('**/*.lean') }}
+          restore-keys: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}-
+      - name: Build core Lean targets
+        run: lake build LHL lhl-elab lhl-check LHLConc
+      - name: Grader tests
+        run: python3 -m unittest discover -s grade/tests
+      - name: Runner tests (with the built checker)
+        run: PYTHONPATH=runner python3 -m unittest discover -s runner/tests
+
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap ripgrep
+      # Ubuntu 24.04 restricts unprivileged user namespaces (AppArmor); bwrap needs them for the
+      # runner's sandbox, so the sandbox tests run here instead of skipping.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Runner tests
+        run: PYTHONPATH=runner python3 -m unittest discover -s runner/tests
+      - name: Reference index check
+        run: python3 tools/check_refs.py --dry-run
+
