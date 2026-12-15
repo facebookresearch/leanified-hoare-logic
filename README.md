@@ -5,7 +5,7 @@ methods (operational semantics, Hoare logic, weakest preconditions, a
 verification-condition generator), an evaluation protocol for LLM provers,
 and benchmarks.
 
-**Technical report:** [docs/lhl-tech-report.pdf](docs/lhl-tech-report.pdf)
+**Technical report:** [arXiv:2612.19763](https://arxiv.org/abs/2612.19763)
 
 ## The language
 
