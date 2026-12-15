@@ -1,0 +1,4 @@
+# Export source pins (used by sync-oss-repo.sh drift checks).
+[export]
+source_commit = "e939aee3e095a0f2c2323cbd6ab3e54437e3205d"
+tools_commit = "e939aee3e095a0f2c2323cbd6ab3e54437e3205d"
